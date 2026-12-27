@@ -1,12 +1,13 @@
 const root = new URL(self.registration.scope)
 const prefix = 'arabus:' + root.pathname + ':'
-const version = prefix + '2'
-const files = ['index.html','course.js','app.js','books.css','desert.svg','wood.svg','icon192.png','icon512.png','manifest.webmanifest','offline.html']
+const version = prefix + '3'
+const files = ['index.html','course.js','app.js','books.css','desert.svg','wood.svg','icon192.png','icon512.png','manifest.webmanifest','offline.html','fonts/SansArabic.woff','fonts/NaskhArabic.woff','fonts/KufiArabic.woff','fonts/Sans.woff','fonts/SansMono.woff','fonts/Serif.woff']
 const urlFor = file => new URL(file, root).href
 self.addEventListener('install', event => event.waitUntil((async () => {
   const cache = await caches.open(version)
   await cache.addAll(files.map(file => new Request(urlFor(file),{cache:'reload'})))
-  await self.skipWaiting()
+  // The preceding release has no update controls.
+  if((await caches.keys()).includes(prefix+'2'))await self.skipWaiting()
 })()))
 self.addEventListener('activate', event => event.waitUntil((async () => {
   for (const key of await caches.keys()) {
@@ -24,3 +25,5 @@ self.addEventListener('fetch',event=>{
     return (await cache.match(urlFor(path))) || fetch(request)
   })())
 })
+
+self.addEventListener('message',event=>{if(event.data?.type==='ACTIVATE')event.waitUntil(self.skipWaiting())})

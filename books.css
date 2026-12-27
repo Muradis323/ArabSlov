@@ -57,3 +57,29 @@
 @media(max-width:640px){.slot:before{width:200%;bottom:-19px;height:28px}.slot:after{width:198%;bottom:-18px}.volume:nth-child(even) .slot:before,.volume:nth-child(even) .slot:after{display:none}.slot{margin-bottom:32px}.library{padding:30px 0;gap:32px 0}.volume strong{font-size:16px}.actions .rate{font-size:16px;padding:14px 5px;gap:7px}.blankbook{font-size:14px}.tome,.blankbook{width:75%}}
 @media(prefers-reduced-motion:reduce){.tome,.opening .binding{transition:none}.dust{display:none}}
 .importBook{margin:8px auto;width:100%;color:var(--hot)}#lessons h2{font-size:19px}#lessons .box{margin-top:12px}#lessons progress{margin-top:12px}#lessons .row.between{gap:8px}@media(max-width:520px){#lessons .row button{padding:10px;font-size:14px}#lessons .row{gap:5px}}
+
+@font-face{font-family:SansArabic;src:url(fonts/SansArabic.woff) format('woff');font-display:swap}
+
+@font-face{font-family:NaskhArabic;src:url(fonts/NaskhArabic.woff) format('woff');font-display:swap}
+
+@font-face{font-family:KufiArabic;src:url(fonts/KufiArabic.woff) format('woff');font-display:swap}
+
+@font-face{font-family:Sans;src:url(fonts/Sans.woff) format('woff');font-display:swap}
+
+@font-face{font-family:SansMono;src:url(fonts/SansMono.woff) format('woff');font-display:swap}
+
+@font-face{font-family:Serif;src:url(fonts/Serif.woff) format('woff');font-display:swap}
+
+.typeBlock{display:grid;gap:8px;min-width:0}
+.typeBlock select{font-size:16px;padding-block:9px}
+.typeBlock input{margin:0;padding:0;min-height:28px}
+.typeBlock output{color:var(--hot);font-size:14px;font-variant-numeric:tabular-nums}
+.sample{min-width:0;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;text-align:center}
+.sample .ar,.sample .ru{max-width:100%;overflow-wrap:anywhere}
+.updateRow{text-align:center;display:grid;gap:5px}
+.updateDot{position:relative}
+.updateDot:after{content:'';position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:50%;background:var(--hot);border:2px solid var(--paper)}
+dialog summary{cursor:pointer;padding:9px 0;color:var(--mut)}
+dialog[open]{max-height:92dvh;overscroll-behavior:contain}
+dialog .stack{grid-template-columns:minmax(0,1fr)}
+@media(max-width:500px){dialog{padding:16px}dialog>.stack{gap:12px}}

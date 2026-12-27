@@ -18,7 +18,10 @@ const ic=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const btn=(t,f,c='',i='',label='')=>'<button class="'+c+'" onclick="'+f+'" '+(label?'aria-label="'+label+'" title="'+label+'"':'')+'>'+(i?ic(i):'')+t+'</button>'
 const icon=(i,t,f)=>btn('',f,'icon',i,t)
-const fonts=['Arial','Georgia','Times New Roman','Tahoma','system-ui','serif','monospace']
+const fontLists={
+ a:[['Без засечек','SansArabic'],['Куфи','KufiArabic'],['Насх · классический','NaskhArabic'],['Дамаск (iOS)','Damascus,serif'],['Системный','system-ui'],['С засечками','serif'],['Моноширинный','monospace']],
+ r:[['Ното Санс','Sans'],['Ното Сериф','Serif'],['Times New Roman','"Times New Roman",serif'],['Arial','Arial,sans-serif'],['Системный','system-ui'],['Georgia','Georgia,serif'],['Ното Моно','SansMono']]
+}
 let storageOK=true
 function readState(){
 try{return JSON.parse(localStorage.getItem('arabus1')||'{}')}
@@ -112,7 +115,7 @@ const plain=s=>clean(s).replace(/[^ء-ي]/g,'')
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function note(t){clearTimeout(timer);$('#msg').textContent=t;timer=setTimeout(()=>$('#msg').textContent='',3200)}
 function save(){if(!storageOK)return;try{localStorage.setItem('arabus1',JSON.stringify(d))}catch{alert('Не удалось сохранить данные. Проверьте свободное место и разрешения браузера.')}}
-function style(){document.body.classList.toggle('dark',d.night);for(let k of ['as','rs','af','rf'])document.body.style.setProperty('--'+k,k.endsWith('s')?d[k]+'px':fonts[d[k]])}
+function applyAppearance(){document.body.classList.toggle('dark',d.night);for(let k of ['as','rs','af','rf'])document.body.style.setProperty('--'+k,k.endsWith('s')?d[k]+'px':fontLists[k[0]][d[k]][1])}
 function go(t){if(t===2)lesson=0;cancelTurn();retries.clear();turns=0;if(t>=2)mode=0;window.scrollTo(0,0);tab=t;query='';manual=false;cur=null;draw()}
 function source(p,t=tab){lesson=0;d.src=p;if(folder()?.course&&t!==2)t=3;save();dlg.close();go(t)}
 function modal(t,s){dlg.innerHTML='<div class="stack"><div class="row between"><h2>'+t+'</h2>'+icon('x','Закрыть','dlg.close()')+'</div>'+s+'</div>';dlg.showModal()}
@@ -153,8 +156,41 @@ if(!confirm('Заменить текущие книги и прогресс да
 try{localStorage.setItem('arabus1',JSON.stringify(state))}catch{alert('Не удалось записать копию. Данные не изменены.');return}
 d=state;if(!d.folders.some(f=>f.course&&f.title===textbook.title))importCourse(textbook);else{d.courseVersion=1;save()}lesson=0;dlg.close();go(2);note('Копия восстановлена')
 }
-let offlineInfo='Офлайн-файл · Данные в этом браузере'
-function settings(){modal('Настройки','<div class="stack"><a href="./offline.html" download="Arabus.html" style="color:var(--hot)">Скачать офлайн-файл</a><small id="offlineState">'+offlineInfo+'</small>'+btn('Сохранить копию','backup()')+btn('Загрузить копию','chooseBackup()')+'<input hidden type="file" id="restore" accept=".json,application/json" onchange="restoreFile(this)"><small>Копия включает все книги, карточки, даты повторений и настройки.</small></div><h2>Оформление</h2>'+['a','r'].map(k=>'<label class="stack">'+(k==='a'?'Арабский':'Русский')+'<select onchange="d.'+k+'f=+this.value;save();style()">'+fonts.map((f,i)=>'<option value="'+i+'" '+(i===d[k+'f']?'selected':'')+'>'+f+'</option>').join('')+'</select><input type="range" min="'+(k==='a'?34:20)+'" max="'+(k==='a'?96:48)+'" value="'+d[k+'s']+'" oninput="d.'+k+'s=+this.value;style();save()"></label>').join('')+'<center><div class="ar" lang="ar">كِتَابٌ</div><div class="ru">Книга</div></center><small>Доступность шрифтов зависит от устройства. Слова и прогресс хранятся в этом браузере.</small>'+btn('Готово','dlg.close()','primary'))}
+const release='3'
+const hosted=/^https?:$/.test(location.protocol)
+let registration,available=false,busy=false,updateText='',offlineInfo='Данные хранятся на устройстве'
+function paintUpdate(){
+ const button=$('#updateApp'),info=$('#updateStatus')
+ if(!button)return
+ button.disabled=busy
+ button.textContent=busy?'Проверяю…':available?'Установить обновление':'Проверить и обновить'
+ info.textContent=updateText||(available?'Есть новая версия':offlineInfo)
+}
+function settings(){
+ const controls=(k,title,min,max)=>`<section class="typeBlock">
+ <div class="row between"><b>${title}</b><output id="${k}Size">${d[k+'s']} пкс</output></div>
+ <select aria-label="${title} шрифт" data-key="${k}f">${fontLists[k].map(([label],i)=>'<option value="'+i+'" '+(i===d[k+'f']?'selected':'')+'>'+label+'</option>').join('')}</select>
+ <input aria-label="${title} размер" type="range" min="${min}" max="${max}" value="${d[k+'s']}" data-key="${k}s">
+ <div class="sample"><div ${k==='a'?'class="ar" lang="ar">كِتَابٌ':'class="ru">Книга'}</div></div></section>`
+ const updates=hosted?`<div class="updateRow"><button class="primary" id="updateApp">Проверить и обновить</button><small id="updateStatus" role="status"></small></div>`:'<small>Офлайн-файл · Версия '+release+'</small>'
+ modal('Настройки',updates+controls('a','Арабский',34,96)+controls('r','Русский',20,48)+btn('Готово','dlg.close()','primary')+
+ '<details><summary>Резервная копия и перенос</summary><div class="stack">'+
+ btn('Сохранить копию','backup()')+btn('Загрузить копию','chooseBackup()')+
+ '<input hidden type="file" id="restore" accept=".json,application/json" onchange="restoreFile(this)"><small>Копия включает все книги, карточки, даты повторений и настройки.</small>'+
+ (hosted?'<a href="./offline.html" download="Arabus.html" style="color:var(--hot)">Скачать офлайн-файл</a>':'')+'</div></details>')
+ dlg.scrollTop=0
+ for(const el of dlg.querySelectorAll('[data-key]')){
+   const key=el.dataset.key
+   const apply=()=>{
+     d[key]=Number(el.value)
+     applyAppearance()
+     $('#'+key[0]+'Size').textContent=d[key[0]+'s']+' пкс'
+   }
+   el.addEventListener('input',apply)
+   el.addEventListener('change',()=>{apply();save()})
+ }
+ if(hosted){$('#updateApp').onclick=updateApp;paintUpdate()}
+}
 function add(){addList()}
 function pickCourse(){document.getElementById('courseInput').click()}
 function addList(){
@@ -236,11 +272,12 @@ try{source(importCourse(textbook),3)}catch{alert('Для книги не хва�
 function home(){
 return '<div class="row between"><h1>Коллекции</h1>'+btn('Создать книгу','folderForm()','primary','plus')+'</div><div class="library">'+d.folders.map(volume).join('')+'<button class="volume" onclick="folderForm()"><span class="slot"><span class="blankbook">'+ic('plus')+'Новая коллекция</span></span></button></div>'+btn('Загрузить книгу с уроками','pickCourse()','importBook','book')+(d.folders.some(f=>f.course&&f.title===textbook.title)?'':btn('Добавить учебник Багаутдина','installTextbook()','importBook','book'))
 }
-function draw(){style()
+function draw(){applyAppearance()
 $('.logo').onclick=()=>go(2)
 $('nav').hidden=tab>=2
 $('nav').innerHTML=[2,1,0].map(i=>btn(['Тренировка','Словарь','Коллекции'][i],'go('+i+')',tab===i?'on':'',['cards','book','folder'][i])).join('')
 $('.tools').innerHTML=icon(d.night?'sun':'moon',d.night?'Дневной режим':'Ночной режим','d.night=!d.night;save();draw()')+icon('settings','Шрифты и размер','settings()')+btn('Добавить','add()','primary','plus')
+if(available) $('.tools [aria-label="Шрифты и размер"]')?.classList.add('updateDot')
 if(tab===2){main.innerHTML=home()+'<input hidden type="file" id="courseInput" accept=".json,application/json" onchange="loadCourse(this)">';return}
 if(tab===3){main.innerHTML=contents();return}
 main.innerHTML=(folder()?.course?btn('К урокам','showContents()','crumb','book'):'')+'<div class="row between"><h1>'+['Тренировка','Словарь'][tab]+'</h1>'+btn((lesson?'Урок '+lesson:folder()?.course?'Все уроки':nameOf(d.src))+ic('down'),'sources()','source','book')+'</div>'
@@ -335,11 +372,100 @@ return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,k=>{let n=crypto.g
 }
 if(!storageOK)alert('Хранилище недоступно. Открой приложение в другом браузере с разрешённым сохранением данных.')
 function chooseBackup(){document.getElementById("restore").click()}
-function setOfflineInfo(msg){
-offlineInfo=msg
-if($('#offlineState'))$('#offlineState').textContent=msg
+function detectUpdate(){
+ available=true
+ updateText=''
+ paintUpdate()
+ $('.tools [aria-label="Шрифты и размер"]')?.classList.add('updateDot')
 }
-setOfflineInfo('Подготовка офлайн-версии…')
-if('serviceWorker' in navigator){
-navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>setOfflineInfo('Готово к работе без сети · Данные в этом браузере')).catch(()=>setOfflineInfo('Кэш недоступен. Скачай отдельный HTML-файл.'))
-}else setOfflineInfo('Для работы без сети скачай отдельный HTML-файл.')
+function watchWorker(worker){
+ if(!worker)return
+ const check=()=>{if(worker.state==='installed'&&navigator.serviceWorker.controller)detectUpdate()}
+ worker.addEventListener('statechange',check)
+ check()
+}
+async function connectWorker(){
+ const service=navigator.serviceWorker
+ const reg=await service.register('./sw.js',{updateViaCache:'none'})
+ registration=reg
+ if(reg.waiting)detectUpdate()
+ watchWorker(reg.installing)
+ reg.addEventListener('updatefound',()=>watchWorker(reg.installing))
+ service.ready.then(()=>{
+   offlineInfo='Версия '+release+' · Готово к работе без сети'
+   paintUpdate()
+ })
+ return reg
+}
+function workerFinished(worker,activate){
+ return new Promise((resolve,reject)=>{
+  const finish=err=>{
+    clearTimeout(limit)
+    worker.removeEventListener('statechange',check)
+    if(err)reject(err);else resolve()
+  }
+  const check=()=>{
+    if(worker.state==='redundant')finish(new Error('install'))
+    else if(worker.state==='activated')finish()
+    else if(worker.state==='installed'){
+      if(activate)worker.postMessage({type:'ACTIVATE'})
+      else finish()
+    }
+  }
+  const limit=setTimeout(()=>finish(new Error('timeout')),25000)
+  worker.addEventListener('statechange',check)
+  check()
+ })
+}
+async function updateApp(){
+ if(busy)return
+ busy=true
+ updateText='Проверяю наличие новой версии…'
+ paintUpdate()
+ try{
+  if(!('serviceWorker' in navigator)){
+    if(!navigator.onLine)throw Error('offline')
+    location.reload();return
+  }
+  const reg=registration||await connectWorker()
+  if(!reg.waiting&&!reg.installing&&!available){
+   if(!navigator.onLine)throw Error('offline')
+   await reg.update()
+  }
+  const candidate=reg.waiting||reg.installing
+  if(candidate){
+    updateText='Устанавливаю обновление…'
+    paintUpdate()
+    await workerFinished(candidate,true)
+  }
+  if(candidate||available){
+    updateText='Обновление установлено'
+    paintUpdate()
+    try{sessionStorage.setItem('arabusUpdated',release)}catch{}
+    location.reload()
+    return
+  }
+  updateText='Установлена последняя версия · '+release
+ }catch{
+  updateText=navigator.onLine?'Не удалось обновить. Повтори попытку.':'Нет интернета. Текущая версия работает офлайн.'
+ }finally{busy=false;paintUpdate()}
+}
+if(hosted&&'serviceWorker' in navigator){
+ const service=navigator.serviceWorker
+ let controller=service.controller
+ service.addEventListener('controllerchange',()=>{
+   if(controller&&service.controller!==controller)detectUpdate()
+   controller=service.controller
+ })
+ connectWorker().catch(()=>{offlineInfo='Офлайн-кэш недоступен';paintUpdate()})
+ window.addEventListener('online',()=>{updateText='';paintUpdate()})
+ document.addEventListener('visibilitychange',()=>{
+   if(!document.hidden&&navigator.onLine&&registration&&!busy&&!available)registration.update().catch(()=>{})
+ })
+ try{
+   if(sessionStorage.getItem('arabusUpdated')){
+     sessionStorage.removeItem('arabusUpdated')
+     note('Арабус обновлён · Версия '+release)
+   }
+ }catch{}
+}
