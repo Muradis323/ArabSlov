@@ -1,0 +1,279 @@
+const $=s=>document.querySelector(s), main=$('main'),dlg=$('dialog')
+const paths={miss:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9l6 6m0-6-6 6',
+cards:'M6 5H3v16h14v-2 M8 3h13v13H8Z',
+book:'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15',
+folder:'M2 7V4h7l3 3h10v13H2Z M2 10h20',
+moon:'M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z',
+sun:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
+settings:'M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0',
+plus:'M5 12h14M12 5v14',down:'M6 9l6 6 6-6',x:'M6 6l12 12M18 6 6 18',
+letters:'M3 19 9 5l6 14M5 15h8M17 9h4v10h-4v-5h4',
+list:'M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1',
+flip:'M3 10a9 9 0 0 1 15-5l3 3m0-5v5h-5M21 14a9 9 0 0 1-15 5l-3-3m0 5v-5h5',
+clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
+check:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6',
+trash:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+eye:'M2 12Q12 -4 22 12Q12 28 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0'}
+const ic=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'
+const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const btn=(t,f,c='',i='',label='')=>'<button class="'+c+'" onclick="'+f+'" '+(label?'aria-label="'+label+'" title="'+label+'"':'')+'>'+(i?ic(i):'')+t+'</button>'
+const icon=(i,t,f)=>btn('',f,'icon',i,t)
+const fonts=['Arial','Georgia','Times New Roman','Tahoma','system-ui','serif','monospace']
+let storageOK=true
+function readState(){
+try{return JSON.parse(localStorage.getItem('arabus1')||'{}')}
+catch{storageOK=false;return {}}
+}
+let d={own:[],removed:[],scores:{},src:0,af:2,rf:0,as:64,rs:30,night:false,rev:false,...readState()}
+d.folders??=[{id:-1,title:'Мои слова'}]
+d.serial??=-1
+d.src=-1
+const tones=['#24252a','#243850','#253e34','#57313a','#48344d','#503e31','#2b4449','#39374d','#564c33','#364339']
+function bindBook(f){
+let options=tones.filter(t=>!d.folders.some(x=>x.tone===t))
+if(!options.length)options=tones.filter(t=>t!==d.folders.at(-1)?.tone)
+f.tone=options[Math.floor(Math.random()*options.length)]
+return f
+}
+if(d.folders.some(f=>!f.tone)){
+for(let f of d.folders)if(!f.tone)bindBook(f)
+save()
+}
+let advance,turns=0,retries=new Map()
+function cancelTurn(){clearTimeout(advance);advance=null}
+
+let tab=2,mode=0,cur=null,show=false,result=null,picks=[],choices=[],tiles=[],manual=false,previous='',timer,query=''
+const pool=(p=d.src)=>d.own.filter(w=>w.p===p)
+const nameOf=p=>esc(d.folders.find(f=>f.id===p)?.title||'Мои слова')
+const levels=['Новое','1 час','1 день','3 дня','7 дней','14 дней','1 месяц','3 месяца','6 месяцев','1 год']
+const level=w=>d.scores[w.id]?.n||0,due=w=>d.scores[w.id]?.at||0,done=w=>level(w)>=5
+const clean=s=>s.replace(/[\u0640\u064b-\u065f\u0670]/g,'').trim()
+const plain=s=>clean(s).replace(/\s/g,'')
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function note(t){clearTimeout(timer);$('#msg').textContent=t;timer=setTimeout(()=>$('#msg').textContent='',3200)}
+function save(){if(!storageOK)return;try{localStorage.setItem('arabus1',JSON.stringify(d))}catch{alert('Не удалось сохранить данные. Проверьте свободное место и разрешения браузера.')}}
+function style(){document.body.classList.toggle('dark',d.night);for(let k of ['as','rs','af','rf'])document.body.style.setProperty('--'+k,k.endsWith('s')?d[k]+'px':fonts[d[k]])}
+function go(t){cancelTurn();retries.clear();turns=0;if(t>=2)mode=0;window.scrollTo(0,0);tab=t;query='';manual=false;cur=null;draw()}
+function source(p,t=tab){d.src=p;save();dlg.close();go(t)}
+function modal(t,s){dlg.innerHTML='<div class="stack"><div class="row between"><h2>'+t+'</h2>'+icon('x','Закрыть','dlg.close()')+'</div>'+s+'</div>';dlg.showModal()}
+function sources(){modal('Набор слов',d.folders.map(f=>f.id).map(p=>btn(nameOf(p)+' · '+pool(p).length,'source('+p+')',p===d.src?'on':'','book')).join(''))}
+function backup(){
+const link=document.createElement('a')
+const url=URL.createObjectURL(new Blob([JSON.stringify({arabus:1,state:d})],{type:'application/json'}))
+link.href=url;link.download='Arabus-'+new Date().toISOString().slice(0,10)+'.json'
+document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
+}
+async function restoreFile(input){
+const file=input.files[0];if(!file)return
+input.value=''
+let state
+try{
+const raw=JSON.parse(await file.text()),v=raw.state
+if(raw.arabus!==1||!Array.isArray(v.folders)||!Array.isArray(v.own)||!v.scores)throw Error()
+const ids=new Set(),books=new Set(),scores={}
+const folders=v.folders.map(f=>{
+if(!Number.isSafeInteger(f.id)||f.id>=0||books.has(f.id)||typeof f.title!=='string'||!f.title.trim()||!tones.includes(f.tone))throw Error()
+books.add(f.id);return {id:f.id,title:f.title,tone:f.tone}
+})
+if(!books.has(-1))throw Error()
+const own=v.own.map(w=>{
+if(!books.has(w.p)||typeof w.id!=='string'||!/^[a-f0-9-]{36}$/i.test(w.id)||ids.has(w.id)||typeof w.r!=='string'||typeof w.a!=='string'||!w.a||!w.r)throw Error()
+ids.add(w.id)
+const sc=v.scores[w.id]
+if(sc){
+if(!Number.isInteger(sc.n)||sc.n<0||sc.n>9||!Number.isFinite(sc.at)||sc.at<0||sc.at>8640000000000000)throw Error()
+scores[w.id]={n:sc.n,at:sc.at}
+}
+return {id:w.id,p:w.p,r:w.r,a:w.a}
+})
+const range=(n,min,max,alt)=>Number.isInteger(n)&&n>=min&&n<=max?n:alt
+state={own,folders,scores,src:-1,serial:folders.reduce((n,f)=>Math.min(n,f.id),-1),night:!!v.night,rev:!!v.rev,af:range(v.af,0,6,2),rf:range(v.rf,0,6,0),as:range(v.as,34,96,64),rs:range(v.rs,20,48,30)}
+}catch{alert('Файл не распознан. Выбери копию JSON из Арабуса.');return}
+if(!confirm('Заменить текущие книги и прогресс данными из копии? Книг — '+state.folders.length+', карточек — '+state.own.length+'.'))return
+try{localStorage.setItem('arabus1',JSON.stringify(state))}catch{alert('Не удалось записать копию. Данные не изменены.');return}
+d=state;dlg.close();go(2);note('Копия восстановлена')
+}
+let offlineInfo='Офлайн-файл · Данные в этом браузере'
+function settings(){modal('Настройки','<div class="stack"><a href="./offline.html" download="Arabus.html" style="color:var(--hot)">Скачать офлайн-файл</a><small id="offlineState">'+offlineInfo+'</small>'+btn('Сохранить копию','backup()')+btn('Загрузить копию','chooseBackup()')+'<input hidden type="file" id="restore" accept=".json,application/json" onchange="restoreFile(this)"><small>Копия включает все книги, карточки, даты повторений и настройки.</small></div><h2>Оформление</h2>'+['a','r'].map(k=>'<label class="stack">'+(k==='a'?'Арабский':'Русский')+'<select onchange="d.'+k+'f=+this.value;save();style()">'+fonts.map((f,i)=>'<option value="'+i+'" '+(i===d[k+'f']?'selected':'')+'>'+f+'</option>').join('')+'</select><input type="range" min="'+(k==='a'?34:20)+'" max="'+(k==='a'?96:48)+'" value="'+d[k+'s']+'" oninput="d.'+k+'s=+this.value;style();save()"></label>').join('')+'<center><div class="ar" lang="ar">كِتَابٌ</div><div class="ru">Книга</div></center><small>Доступность шрифтов зависит от устройства. Слова и прогресс хранятся в этом браузере.</small>'+btn('Готово','dlg.close()','primary'))}
+function add(){
+modal('Добавить списком','<label class="stack">Книга<select id="target" onchange="previewList()">'+d.folders.map(f=>'<option value="'+f.id+'" '+(f.id===d.src?'selected':'')+'>'+esc(f.title)+'</option>').join('')+'</select></label><small>Вставь список по одной паре на строку. Подойдут тире и дефис.</small><textarea rows="7" aria-label="Список слов" oninput="previewList()" placeholder="Книга — كِتَابٌ&#10;Дом — بَيْتٌ&#10;Окно — نَافِذَةٌ"></textarea><small id="count" role="status"></small><div id="error" role="alert"></div><button id="submitList" class="primary" onclick="submitWords()">Создать карточки</button>')
+previewList();$('textarea').focus()
+}
+function previewList(){
+const target=+$('#target').value,rows=$('textarea').value.split(/\r?\n/)
+const key=w=>w.r.toLowerCase()+'|'+clean(w.a)
+const seen=new Set(pool(target).map(key)),bad=[],out=[]
+let skipped=0
+rows.forEach((s,i)=>{
+s=s.replace(/[\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069]/g,'').trim()
+if(!s)return
+s=s.replace(/^(?:[•*–—-]|\d+[.)])\s+/,'')
+let m=s.match(/^(.+?)\s*[-‐‑‒–—−]\s*([\p{Script=Arabic}\p{M}\sـ]+)$/u)
+if(!m||!/[а-яё]/i.test(m[1])||!/[ء-ي]/.test(clean(m[2])))return bad.push(i+1)
+let w={a:m[2].trim().replace(/\s+/g,' '),r:m[1].trim().replace(/\s+/g,' '),p:target}
+if(seen.has(key(w))){skipped++;return}
+out.push(w);seen.add(key(w))
+})
+$('#count').textContent='Новых карточек — '+out.length+(skipped?' · Повторов — '+skipped:'')
+$('#error').textContent=bad.length?'Проверь строки № '+bad.join(', ')+'. Формат «русское слово — арабское слово».':''
+$('#error').hidden=!bad.length
+$('#submitList').disabled=!!bad.length||!out.length
+return {target,out,bad}
+}
+function submitWords(){
+const {target,out,bad}=previewList()
+if(bad.length||!out.length)return
+let prev=d.own
+d.own=prev.concat(out.map(w=>({...w,id:makeId()})))
+try{localStorage.setItem('arabus1',JSON.stringify(d))}catch{d.own=prev;$('#error').hidden=false;$('#error').textContent='Не удалось сохранить список. Проверь свободное место в браузере.';return}
+source(target,1);note('Добавлено карточек — '+out.length)
+}
+function remove(id){let w=d.own.find(w=>w.id===id);modal('Удалить карточку?','<center><div class="ar">'+esc(w.a)+'</div>'+esc(w.r)+'</center><small>Прогресс по этому слову тоже удалится.</small>'+btn('Удалить','erase(\''+id+'\')','primary')+btn('Отмена','dlg.close()'))}
+function erase(id){d.own=d.own.filter(w=>w.id!==id);delete d.scores[id];save();dlg.close();draw()}
+function dictionary(){let a=pool().filter(w=>clean(w.a+' '+w.r).toLowerCase().includes(clean(query).toLowerCase()))
+$('#rows').innerHTML='<small>Карточек — '+a.length+'</small>'+a.map(w=>'<div class="row item"><div><div class="ru">'+esc(w.r)+'</div><small>'+nameOf(w.p)+' · '+levels[level(w)]+'</small></div><div lang="ar">'+esc(w.a)+'</div>'+icon('trash','Удалить','remove(\''+w.id+'\')')+'</div>').join('')+(a.length?'':'<p>Слов пока нет</p>')}
+function folderForm(id=0){
+let f=d.folders.find(x=>x.id===id)
+modal(id?'Переименовать':'Новая коллекция','<label class="stack">Название<input id="title" maxlength="70" placeholder="Например, В путешествии" value="'+esc(f?.title||'')+'"></label><small id="error" role="alert"></small>'+btn(id?'Сохранить':'Создать','saveFolder('+id+')','primary'))
+$('#title').focus();$('#title').onkeydown=e=>{if(e.key==='Enter')saveFolder(id)}
+}
+function saveFolder(id){
+let title=$('#title').value.trim()
+if(!title||d.folders.some(f=>f.id!==id&&f.title.toLowerCase()===title.toLowerCase())){$('#error').textContent=title?'Такое название уже есть':'Введи название';return}
+if(id)d.folders.find(f=>f.id===id).title=title
+else d.folders.push(bindBook({id:id=--d.serial,title}))
+source(id,1)
+}
+function deleteFolder(id){
+modal('Удалить коллекцию?','<p>«'+nameOf(id)+'» · Карточек — '+pool(id).length+'. Удалятся все её слова и прогресс.</p>'+btn('Удалить коллекцию','eraseFolder('+id+')','bad')+btn('Отмена','dlg.close()'))
+}
+function eraseFolder(id){
+if(id>=-1)return
+pool(id).forEach(w=>delete d.scores[w.id])
+d.folders=d.folders.filter(f=>f.id!==id);d.own=d.own.filter(w=>w.p!==id);source(-1,2)
+}
+function summary(p){
+let a=pool(p),n=a.filter(done).length
+return '<small>Усвоено '+n+' из '+a.length+'</small><progress value="'+n+'" max="'+(a.length||1)+'"></progress>'
+}
+function openBook(el,id){
+if($('.opening'))return
+const enter=()=>{if(el.isConnected&&!dlg.open)source(id,1);else el.classList.remove('opening')}
+if(matchMedia('(prefers-reduced-motion: reduce)').matches)return enter()
+el.classList.add('opening')
+setTimeout(enter,440)
+}
+function volume(f){
+const id=f.id,title=nameOf(id)
+let decoration='<span class="gilt"><i>✧</i><b style="font-size:'+ (f.title.length>35?'7':f.title.length>18?'9':'12')+'cqw">'+title+'</b><i>✧</i></span>'
+return '<button class="volume" onclick="openBook(this,'+id+')"><span class="slot"><span class="tome" style="--cloth:'+(f?.tone||'#14372c')+'"><span class="binding cloth">'+decoration+'</span></span></span><strong>'+title+'</strong>'+summary(id)+'</button>'
+}
+function home(){
+return '<div class="row between"><h1>Коллекции</h1>'+btn('Создать книгу','folderForm()','primary','plus')+'</div><div class="library">'+d.folders.map(volume).join('')+'<button class="volume" onclick="folderForm()"><span class="slot"><span class="blankbook">'+ic('plus')+'Новая коллекция</span></span></button></div>'
+}
+function draw(){style()
+$('.logo').onclick=()=>go(2)
+$('nav').hidden=tab>=2
+$('nav').innerHTML=[2,1,0].map(i=>btn(['Тренировка','Словарь','Коллекции'][i],'go('+i+')',tab===i?'on':'',['cards','book','folder'][i])).join('')
+$('.tools').innerHTML=icon(d.night?'sun':'moon',d.night?'Дневной режим':'Ночной режим','d.night=!d.night;save();draw()')+icon('settings','Шрифты и размер','settings()')+btn('Добавить','add()','primary','plus')
+if(tab===2){main.innerHTML=home();return}
+main.innerHTML='<div class="row between"><h1>'+['Тренировка','Словарь'][tab]+'</h1>'+btn(nameOf(d.src)+ic('down'),'sources()','source','book')+'</div>'
+if(tab===1){main.innerHTML+='<div class="box stack">'+(d.src<0?'<div class="row between">'+btn('Переименовать','folderForm('+d.src+')','icon')+(d.src< -1?icon('trash','Удалить коллекцию','deleteFolder('+d.src+')'):'')+'</div>':'')+(pool().length?btn('Тренироваться','go(0)','primary')+'<input type="search" placeholder="Поиск по словарю" value="'+esc(query)+'" oninput="query=this.value;dictionary()">':d.src<0?btn('Добавить списком','add()','primary','list'):'')+'<div id="rows"></div></div>';dictionary();return}
+main.innerHTML+='<div class="modes">'+['Карточки','По буквам','Выбор слова'].map((t,i)=>btn(t,'setMode('+i+')',mode===i?'on':'',['cards','letters','list'][i])).join('')+'</div><div id="practice"></div>'
+if(!cur)next();else practice()}
+function setMode(i){if(i===mode)return;cancelTurn();mode=i;if(result!==null)cur=null;reset();draw()}
+function reset(){show=false;result=null;picks=[];if(!cur)return
+let a=plain(cur.a);tiles=shuffle([...a,...shuffle([...'ابتجحدرسعقلمنوه']).filter(l=>!a.includes(l)).slice(0,3)])
+let other=shuffle(pool().filter(w=>w!==cur&&w.r!==cur.r&&clean(w.a)!==clean(cur.a)));choices=shuffle([cur,...other.slice(0,3)])}
+function next(){let a=pool(),q=manual?shuffle(a):a.filter(w=>due(w)<=Date.now()).sort((x,y)=>(due(x)||Infinity)-(due(y)||Infinity))
+let missed=q.filter(w=>retries.has(w.id)).sort((x,y)=>retries.get(x.id)-retries.get(y.id))
+let ready=missed.find(w=>retries.get(w.id)<=turns)
+let fresh=q.filter(w=>!retries.has(w.id))
+cur=ready||fresh.find(w=>w.id!==previous)||missed[0]||fresh[0];reset();practice()}
+function later(n){let t=new Date()
+if(n<=5)return +t+[0,1,24,72,168,336][n]*3600000
+let day=t.getDate();t.setDate(1);t.setMonth(t.getMonth()+[1,3,6,12][n-6]);t.setDate(Math.min(day,new Date(t.getFullYear(),t.getMonth()+1,0).getDate()));return +t}
+function glow(ok,rect,card){
+if(!rect)return
+let box=card.getBoundingClientRect(),layer=document.createElement('span')
+let x=rect.left+rect.width/2-box.left,y=rect.top+rect.height/2-box.top,life=ok?705:1060
+layer.className='dust'
+layer.setAttribute('aria-hidden','true')
+layer.style.cssText='--x:'+x+'px;--y:'+y+'px;--life:'+life+'ms;color:'+(ok?'#25c888':'#f35347')
+card.parentElement.append(layer)
+for(let i=0;i<48;i++){
+const dot=document.createElement('i'),dx=(Math.random()-.5)*rect.width,dy=(Math.random()-.5)*30,size=1+Math.random()*3
+dot.style.width=dot.style.height=size+'px'
+layer.append(dot)
+const move=(a,b)=>'translate('+a+'px,'+b+'px)'
+dot.animate([{opacity:0,transform:move(dx,dy)},{opacity:.95,offset:.24},{opacity:0,transform:move(dx*1.6,dy-24-Math.random()*105)+' scale(.25)'}],{duration:life*(.56+.31*Math.random()),delay:Math.random()*life*.13,easing:'ease-out',fill:'both'})
+}
+setTimeout(()=>layer.remove(),life)
+}
+function grade(ok){
+if(!cur||result!==null)return
+previous=cur.id;turns++
+if(ok)retries.delete(cur.id)
+else retries.set(cur.id,turns+2)
+if(!manual){
+let n=ok?Math.min(9,level(cur)+1):0
+d.scores[cur.id]={n,at:n?later(n):Date.now()};save()
+}
+const front=$('#practice .card'),rect=front.querySelector(ok?'.rate.ok':'.rate.bad')?.getBoundingClientRect()
+result=ok;show=true;practice()
+if(mode)return
+const card=$('#practice .card')
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+const half=ok?85:235
+front.inert=true
+front.style.cssText='position:absolute;inset:0 0 auto;z-index:1;pointer-events:none'
+card.parentElement.style.position='relative'
+card.after(front);glow(ok,rect,card)
+front.animate([{transform:'perspective(1100px) rotateY(0)'},{transform:'perspective(1100px) rotateY(-90deg)'}],{duration:half,easing:'ease-in',fill:'forwards'}).onfinish=()=>front.remove()
+card.animate([{transform:'perspective(1100px) rotateY(90deg)'},{transform:'perspective(1100px) rotateY(0deg)'}],{duration:half,delay:half,fill:'backwards',easing:'ease-out'})
+}
+advance=setTimeout(()=>{if(document.hidden||dlg.open){advance=setTimeout(resumeCard,300);return}resumeCard()},ok?775:3650)
+}
+function resumeCard(){
+if(document.hidden||dlg.open){advance=setTimeout(resumeCard,300);return}
+advance=null;next()
+}
+function pick(i){if(result!==null||picks.includes(i))return;picks.push(i);practice()}
+function practice(){let a=pool(),wait=a.filter(w=>due(w)<=Date.now()),n=a.filter(done).length
+let top='<div class="row between"><small class="row">'+ic('cards')+(manual?'Свободная практика':cur?levels[level(cur)]:'Тренировка')+'</small>'+(!mode&&cur&&result===null?icon('flip','Поменять языки','d.rev=!d.rev;show=false;save();practice()'):'' )+'</div>'
+let body='',act=''
+if(!cur){body=a.length?'<h2>На сейчас всё!</h2><p>Ближайшее повторение — '+new Date(Math.min(...a.map(due))).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'</p>':'<h2>Здесь пока нет слов</h2>';act=a.length?btn('Повторять без оценки','manual=true;retries.clear();next()','primary'):btn('Добавить слова','add()','primary')}
+else{
+let ar='<div class="ar" lang="ar">'+esc(cur.a)+'</div>',ru='<div class="ru">'+esc(cur.r)+'</div>'
+if(!mode){
+body=(d.rev?ru:ar)+(show?(d.rev?ar:ru):'')
+if(result===null){
+act=btn('Не узнал','grade(false)','bad rate','miss')+btn('Знаю','grade(true)','ok rate','check')
+if(!show)body+=btn('Показать перевод','show=true;practice()','reveal','eye')
+}else{
+act='<div role="status" class="feedback '+(result?'ok':'bad')+'" style="--delay:'+(result?775:3650)+'ms">'+(result?(manual?'Знаю':'Повтор через '+levels[level(cur)]):'Повторим ещё раз')+'</div>'
+}
+}
+else if(result!==null){body='<span class="pill '+(result?'ok':'bad')+'">'+(result?'Верно!':'Правильный ответ')+'</span>'+ar+ru;act=btn('Дальше','next()','primary')}
+else if(mode===1){let s=picks.map(i=>tiles[i]).join('');body='<small>Собери слово без огласовок</small>'+ru+'<div class="row"><div class="answer" lang="ar">'+esc(s)+'</div>'+icon('x','Стереть букву','picks.pop();practice()')+'</div><div class="row tiles">'+tiles.map((l,i)=>'<button lang="ar" '+(picks.includes(i)?'disabled':'')+' onclick="pick('+i+')">'+esc(l)+'</button>').join('')+'</div>';act=btn('Не помню','grade(false)')+btn('Проверить','grade(picks.map(i=>tiles[i]).join(\'\')===plain(cur.a))','primary')}
+else if(choices.length<2)body='<p>Для выбора нужны хотя бы два слова с разными переводами в этой коллекции.</p>'+btn('Карточки','setMode(0)','primary')+(d.src<0?btn('Добавить слова','add()'):'')
+else body='<small>Выбери перевод</small>'+ru+'<div class="grid">'+choices.map((w,i)=>btn(esc(w.a),'grade(choices['+i+']===cur)','ar')).join('')+'</div>'}
+$('#practice').innerHTML='<section class="card"><div class="face">'+top+'<div class="center" '+(!mode&&cur&&!show?'style="cursor:pointer" onclick="show=true;practice()"':'')+'>'+body+'</div><div class="actions">'+act+'</div></div></section><div class="box stats">'+
+[['cards','Новые',a.filter(w=>!d.scores[w.id]).length,'#eeeafa','#7961b5'],['clock','К повторению',wait.filter(w=>d.scores[w.id]).length,'#fff0dd','#ce681a'],['check','Усвоено',n,'#e1f4eb','#248462']].map(([i,t,v,b,c])=>'<div class="row"><div class="badge" style="background:'+b+';color:'+c+'">'+ic(i)+'</div><div><b>'+v+'</b><small>'+t+'</small></div></div>').join('')+'</div>'+(manual?btn('По расписанию','go(0)'):'')}
+setInterval(()=>{if(!tab&&!cur&&pool().some(w=>due(w)<=Date.now()))next()},10000)
+draw()
+
+function makeId(){
+if(crypto.randomUUID)return crypto.randomUUID()
+return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,k=>{let n=crypto.getRandomValues(new Uint8Array(1))[0]%16;return (k==='x'?n:n%4+8).toString(16)})
+}
+if(!storageOK)alert('Хранилище недоступно. Открой приложение в другом браузере с разрешённым сохранением данных.')
+function chooseBackup(){document.getElementById("restore").click()}
+function setOfflineInfo(msg){
+offlineInfo=msg
+if($('#offlineState'))$('#offlineState').textContent=msg
+}
+setOfflineInfo('Подготовка офлайн-версии…')
+if('serviceWorker' in navigator){
+navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>setOfflineInfo('Готово к работе без сети · Данные в этом браузере')).catch(()=>setOfflineInfo('Кэш недоступен. Скачай отдельный HTML-файл.'))
+}else setOfflineInfo('Для работы без сети скачай отдельный HTML-файл.')

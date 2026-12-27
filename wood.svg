@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="72" viewBox="0 0 900 72" preserveAspectRatio="none">
+<filter id="fibres" x="0%" y="0%" width="100%" height="100%">
+<feTurbulence type="fractalNoise" baseFrequency=".009 .38" numOctaves="3" seed="12"/>
+<feColorMatrix values="0 0 0 0 .30  0 0 0 0 .12  0 0 0 0 .03  1.5 0 0 0 -.49"/>
+</filter>
+<linearGradient id="oak" x2="0" y2="1"><stop stop-color="#b47949"/><stop offset=".46" stop-color="#ecbc85"/><stop offset=".48" stop-color="#f8ce99"/><stop offset=".54" stop-color="#cb915c"/><stop offset=".92" stop-color="#af7041"/><stop offset="1" stop-color="#834725"/></linearGradient>
+<rect width="900" height="72" fill="url(#oak)"/>
+<g fill="none" stroke="#874219" stroke-opacity=".23" stroke-width="1.8">
+<path d="M0 50Q112 41 181 53T360 51T620 50T900 44M0 55Q112 47 181 57T360 55T620 54T900 50M0 61Q220 66 367 61T658 62T900 59M0 11Q240 23 390 13T672 13T900 15M0 21Q280 33 426 22T734 27T900 25"/>
+</g><rect width="900" height="72" filter="url(#fibres)"/>
+</svg>
