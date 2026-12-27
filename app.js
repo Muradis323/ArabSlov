@@ -43,18 +43,78 @@ let advance,turns=0,retries=new Map()
 function cancelTurn(){clearTimeout(advance);advance=null}
 
 let tab=2,mode=0,cur=null,show=false,result=null,picks=[],choices=[],tiles=[],manual=false,previous='',timer,query=''
-const pool=(p=d.src)=>d.own.filter(w=>w.p===p)
+function capital(s){return s.replace(/[а-яё]/i,c=>c.toUpperCase())}
+let lesson=0
+function folder(id=d.src){return d.folders.find(f=>f.id===id)}
+function selectLesson(n,t=1){lesson=n;go(t)}
+function showContents(){lesson=0;go(3)}
+function contents(){
+const f=folder()
+let rows=d.own.filter(w=>w.p===f.id)
+let groups=new Map()
+for(const w of rows){
+ const n=w.lesson||0
+ if(!groups.has(n))groups.set(n,[])
+ groups.get(n).push(w)
+}
+return btn('Коллекции','go(2)','crumb','folder')+'<h1 style="font-size:clamp(22px,5vw,30px);overflow-wrap:anywhere">'+esc(f.title)+'</h1>'+(f.title===textbook.title?'<p class="muted" style="margin-top:10px">Подборка по учебнику · Уроки 1–66 и начало 67-го. В оригинале 125 уроков.</p>':'')+'<section class="box stack"><div class="row between"><b>Карточек — '+rows.length+'</b>'+btn('Весь словарь','selectLesson(0,1)','on','list')+'</div><small>Урок зеленеет, когда все слова дошли до интервала 14 дней.</small><input type="search" placeholder="Номер урока или слово" oninput="filterLessons(this.value)"></section><div id="lessons">'+[...groups.keys()].sort((a,b)=>a-b).map(n=>{
+const a=groups.get(n),k=a.filter(done).length
+return '<section class="box '+(k===a.length?'ok':'')+'" data-n="'+n+'"><div class="row between"><div><h2>'+(n?'Урок '+n:'Дополнения')+'</h2><small>Усвоено '+k+' из '+a.length+(f.partial?.includes(n)?' · Неполный урок':'')+'</small></div><div class="row">'+btn('Слова','selectLesson('+n+',1)')+btn('Учить','selectLesson('+n+',0)','primary')+'</div></div><progress value="'+k+'" max="'+a.length+'"></progress></section>'
+}).join('')+'</div><p id="noLesson" hidden>Ничего не найдено</p>'
+}
+function filterLessons(q){
+q=clean(q).toLowerCase()
+const ids=new Set(d.own.filter(w=>w.p===d.src&&clean(w.a+' '+w.r).toLowerCase().includes(q)).map(w=>w.lesson))
+let count=0
+for(const el of document.querySelectorAll('#lessons section')){
+ el.hidden=q!==''&&!ids.has(+el.dataset.n)&&el.dataset.n!==q
+ if(!el.hidden)count++
+}
+$('#noLesson').hidden=!!count
+}
+function importCourse(book){
+if(book?.arabusBook!==1||typeof book.title!=='string'||!book.title.trim()||!Array.isArray(book.lessons)||!book.lessons.length||book.lessons.length>1000)throw Error()
+const prev=d
+const old=d.folders.find(x=>x.course&&x.title===book.title)
+const p=old?.id??(d.serial-1)
+const f={id:p,title:book.title,course:true,tone:old?.tone||'#213e38',partial:Array.isArray(book.partial)?book.partial.filter(Number.isInteger):[]}
+const own=[...d.own]
+const seen=new Set(own.filter(w=>w.p===p).map(w=>[w.lesson,w.a,w.r].join('|')))
+for(const [index,list] of book.lessons.entries()){
+ if(!Array.isArray(list))throw Error()
+ for(const pair of list){
+ if(!Array.isArray(pair)||pair.length!==2||pair.some(s=>typeof s!=='string'||!s.trim()||s.length>500))throw Error()
+ const a=pair[0],r=capital(pair[1]),lesson=index+1,key=[lesson,a,r].join('|')
+ if(seen.has(key))continue
+ seen.add(key);own.push({id:makeId(),p,lesson,a,r})
+ }
+}
+if(!own.some(w=>w.p===p))throw Error()
+d={...d,courseVersion:book===textbook?1:d.courseVersion,serial:Math.min(d.serial,p),folders:[f,...d.folders.filter(x=>x.id!==p)],own}
+try{localStorage.setItem('arabus1',JSON.stringify(d))}catch(e){d=prev;throw e}
+return p
+}
+async function loadCourse(input){
+const file=input.files[0];if(!file)return
+input.value=''
+try{let id=importCourse(JSON.parse(await file.text()));source(id,3);note('Книга сохранена на устройстве')}
+catch{alert('Не удалось добавить книгу. Проверь файл и свободное место.')}
+}
+
+const pool=(p=d.src)=>d.own.filter(w=>w.p===p&&(!lesson||p!==d.src||w.lesson===lesson))
+for(const w of d.own)w.r=capital(w.r)
+
 const nameOf=p=>esc(d.folders.find(f=>f.id===p)?.title||'Мои слова')
 const levels=['Новое','1 час','1 день','3 дня','7 дней','14 дней','1 месяц','3 месяца','6 месяцев','1 год']
 const level=w=>d.scores[w.id]?.n||0,due=w=>d.scores[w.id]?.at||0,done=w=>level(w)>=5
 const clean=s=>s.replace(/[\u0640\u064b-\u065f\u0670]/g,'').trim()
-const plain=s=>clean(s).replace(/\s/g,'')
+const plain=s=>clean(s).replace(/[^ء-ي]/g,'')
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function note(t){clearTimeout(timer);$('#msg').textContent=t;timer=setTimeout(()=>$('#msg').textContent='',3200)}
 function save(){if(!storageOK)return;try{localStorage.setItem('arabus1',JSON.stringify(d))}catch{alert('Не удалось сохранить данные. Проверьте свободное место и разрешения браузера.')}}
 function style(){document.body.classList.toggle('dark',d.night);for(let k of ['as','rs','af','rf'])document.body.style.setProperty('--'+k,k.endsWith('s')?d[k]+'px':fonts[d[k]])}
-function go(t){cancelTurn();retries.clear();turns=0;if(t>=2)mode=0;window.scrollTo(0,0);tab=t;query='';manual=false;cur=null;draw()}
-function source(p,t=tab){d.src=p;save();dlg.close();go(t)}
+function go(t){if(t===2)lesson=0;cancelTurn();retries.clear();turns=0;if(t>=2)mode=0;window.scrollTo(0,0);tab=t;query='';manual=false;cur=null;draw()}
+function source(p,t=tab){lesson=0;d.src=p;if(folder()?.course&&t!==2)t=3;save();dlg.close();go(t)}
 function modal(t,s){dlg.innerHTML='<div class="stack"><div class="row between"><h2>'+t+'</h2>'+icon('x','Закрыть','dlg.close()')+'</div>'+s+'</div>';dlg.showModal()}
 function sources(){modal('Набор слов',d.folders.map(f=>f.id).map(p=>btn(nameOf(p)+' · '+pool(p).length,'source('+p+')',p===d.src?'on':'','book')).join(''))}
 function backup(){
@@ -73,7 +133,7 @@ if(raw.arabus!==1||!Array.isArray(v.folders)||!Array.isArray(v.own)||!v.scores)t
 const ids=new Set(),books=new Set(),scores={}
 const folders=v.folders.map(f=>{
 if(!Number.isSafeInteger(f.id)||f.id>=0||books.has(f.id)||typeof f.title!=='string'||!f.title.trim()||!tones.includes(f.tone))throw Error()
-books.add(f.id);return {id:f.id,title:f.title,tone:f.tone}
+books.add(f.id);return {id:f.id,title:f.title,tone:f.tone,course:f.course===true,partial:Array.isArray(f.partial)?f.partial.filter(Number.isInteger):[]}
 })
 if(!books.has(-1))throw Error()
 const own=v.own.map(w=>{
@@ -84,19 +144,21 @@ if(sc){
 if(!Number.isInteger(sc.n)||sc.n<0||sc.n>9||!Number.isFinite(sc.at)||sc.at<0||sc.at>8640000000000000)throw Error()
 scores[w.id]={n:sc.n,at:sc.at}
 }
-return {id:w.id,p:w.p,r:w.r,a:w.a}
+return {id:w.id,p:w.p,r:capital(w.r),a:w.a,lesson:Number.isInteger(w.lesson)?w.lesson:undefined}
 })
 const range=(n,min,max,alt)=>Number.isInteger(n)&&n>=min&&n<=max?n:alt
 state={own,folders,scores,src:-1,serial:folders.reduce((n,f)=>Math.min(n,f.id),-1),night:!!v.night,rev:!!v.rev,af:range(v.af,0,6,2),rf:range(v.rf,0,6,0),as:range(v.as,34,96,64),rs:range(v.rs,20,48,30)}
 }catch{alert('Файл не распознан. Выбери копию JSON из Арабуса.');return}
 if(!confirm('Заменить текущие книги и прогресс данными из копии? Книг — '+state.folders.length+', карточек — '+state.own.length+'.'))return
 try{localStorage.setItem('arabus1',JSON.stringify(state))}catch{alert('Не удалось записать копию. Данные не изменены.');return}
-d=state;dlg.close();go(2);note('Копия восстановлена')
+d=state;if(!d.folders.some(f=>f.course&&f.title===textbook.title))importCourse(textbook);else{d.courseVersion=1;save()}lesson=0;dlg.close();go(2);note('Копия восстановлена')
 }
 let offlineInfo='Офлайн-файл · Данные в этом браузере'
 function settings(){modal('Настройки','<div class="stack"><a href="./offline.html" download="Arabus.html" style="color:var(--hot)">Скачать офлайн-файл</a><small id="offlineState">'+offlineInfo+'</small>'+btn('Сохранить копию','backup()')+btn('Загрузить копию','chooseBackup()')+'<input hidden type="file" id="restore" accept=".json,application/json" onchange="restoreFile(this)"><small>Копия включает все книги, карточки, даты повторений и настройки.</small></div><h2>Оформление</h2>'+['a','r'].map(k=>'<label class="stack">'+(k==='a'?'Арабский':'Русский')+'<select onchange="d.'+k+'f=+this.value;save();style()">'+fonts.map((f,i)=>'<option value="'+i+'" '+(i===d[k+'f']?'selected':'')+'>'+f+'</option>').join('')+'</select><input type="range" min="'+(k==='a'?34:20)+'" max="'+(k==='a'?96:48)+'" value="'+d[k+'s']+'" oninput="d.'+k+'s=+this.value;style();save()"></label>').join('')+'<center><div class="ar" lang="ar">كِتَابٌ</div><div class="ru">Книга</div></center><small>Доступность шрифтов зависит от устройства. Слова и прогресс хранятся в этом браузере.</small>'+btn('Готово','dlg.close()','primary'))}
-function add(){
-modal('Добавить списком','<label class="stack">Книга<select id="target" onchange="previewList()">'+d.folders.map(f=>'<option value="'+f.id+'" '+(f.id===d.src?'selected':'')+'>'+esc(f.title)+'</option>').join('')+'</select></label><small>Вставь список по одной паре на строку. Подойдут тире и дефис.</small><textarea rows="7" aria-label="Список слов" oninput="previewList()" placeholder="Книга — كِتَابٌ&#10;Дом — بَيْتٌ&#10;Окно — نَافِذَةٌ"></textarea><small id="count" role="status"></small><div id="error" role="alert"></div><button id="submitList" class="primary" onclick="submitWords()">Создать карточки</button>')
+function add(){addList()}
+function pickCourse(){document.getElementById('courseInput').click()}
+function addList(){
+modal('Добавить списком','<label class="stack">Книга<select id="target" onchange="previewList()">'+d.folders.filter(f=>!f.course).map(f=>'<option value="'+f.id+'" '+(f.id===d.src?'selected':'')+'>'+esc(f.title)+'</option>').join('')+'</select></label><small>Вставь список по одной паре на строку. Подойдут тире и дефис.</small><textarea rows="7" aria-label="Список слов" oninput="previewList()" placeholder="Книга — كِتَابٌ&#10;Дом — بَيْتٌ&#10;Окно — نَافِذَةٌ"></textarea><small id="count" role="status"></small><div id="error" role="alert"></div><button id="submitList" class="primary" onclick="submitWords()">Создать карточки</button>')
 previewList();$('textarea').focus()
 }
 function previewList(){
@@ -110,7 +172,7 @@ if(!s)return
 s=s.replace(/^(?:[•*–—-]|\d+[.)])\s+/,'')
 let m=s.match(/^(.+?)\s*[-‐‑‒–—−]\s*([\p{Script=Arabic}\p{M}\sـ]+)$/u)
 if(!m||!/[а-яё]/i.test(m[1])||!/[ء-ي]/.test(clean(m[2])))return bad.push(i+1)
-let w={a:m[2].trim().replace(/\s+/g,' '),r:m[1].trim().replace(/\s+/g,' '),p:target}
+let w={a:m[2].trim().replace(/\s+/g,' '),r:capital(m[1].trim().replace(/\s+/g,' ')),p:target}
 if(seen.has(key(w))){skipped++;return}
 out.push(w);seen.add(key(w))
 })
@@ -131,7 +193,7 @@ source(target,1);note('Добавлено карточек — '+out.length)
 function remove(id){let w=d.own.find(w=>w.id===id);modal('Удалить карточку?','<center><div class="ar">'+esc(w.a)+'</div>'+esc(w.r)+'</center><small>Прогресс по этому слову тоже удалится.</small>'+btn('Удалить','erase(\''+id+'\')','primary')+btn('Отмена','dlg.close()'))}
 function erase(id){d.own=d.own.filter(w=>w.id!==id);delete d.scores[id];save();dlg.close();draw()}
 function dictionary(){let a=pool().filter(w=>clean(w.a+' '+w.r).toLowerCase().includes(clean(query).toLowerCase()))
-$('#rows').innerHTML='<small>Карточек — '+a.length+'</small>'+a.map(w=>'<div class="row item"><div><div class="ru">'+esc(w.r)+'</div><small>'+nameOf(w.p)+' · '+levels[level(w)]+'</small></div><div lang="ar">'+esc(w.a)+'</div>'+icon('trash','Удалить','remove(\''+w.id+'\')')+'</div>').join('')+(a.length?'':'<p>Слов пока нет</p>')}
+$('#rows').innerHTML='<small>Карточек — '+a.length+'</small>'+a.map(w=>'<div class="row item"><div><div class="ru">'+esc(w.r)+'</div><small>'+(w.lesson?'Урок '+w.lesson:nameOf(w.p))+' · '+levels[level(w)]+'</small></div><div lang="ar">'+esc(w.a)+'</div>'+icon('trash','Удалить','remove(\''+w.id+'\')')+'</div>').join('')+(a.length?'':'<p>Слов пока нет</p>')}
 function folderForm(id=0){
 let f=d.folders.find(x=>x.id===id)
 modal(id?'Переименовать':'Новая коллекция','<label class="stack">Название<input id="title" maxlength="70" placeholder="Например, В путешествии" value="'+esc(f?.title||'')+'"></label><small id="error" role="alert"></small>'+btn(id?'Сохранить':'Создать','saveFolder('+id+')','primary'))
@@ -166,19 +228,23 @@ setTimeout(enter,440)
 function volume(f){
 const id=f.id,title=nameOf(id)
 let decoration='<span class="gilt"><i>✧</i><b style="font-size:'+ (f.title.length>35?'7':f.title.length>18?'9':'12')+'cqw">'+title+'</b><i>✧</i></span>'
-return '<button class="volume" onclick="openBook(this,'+id+')"><span class="slot"><span class="tome" style="--cloth:'+(f?.tone||'#14372c')+'"><span class="binding cloth">'+decoration+'</span></span></span><strong>'+title+'</strong>'+summary(id)+'</button>'
+return '<button class="volume" onclick="openBook(this,'+id+')"><span class="slot"><span class="tome" style="--cloth:'+(f?.tone||'#14372c')+'"><span class="binding cloth">'+decoration+'</span></span></span><strong>'+title+'</strong>'+(f.course?'<small>'+new Set(pool(id).map(w=>w.lesson)).size+' уроков</small>':'')+summary(id)+'</button>'
+}
+function installTextbook(){
+try{source(importCourse(textbook),3)}catch{alert('Для книги не хватает места в браузере.')}
 }
 function home(){
-return '<div class="row between"><h1>Коллекции</h1>'+btn('Создать книгу','folderForm()','primary','plus')+'</div><div class="library">'+d.folders.map(volume).join('')+'<button class="volume" onclick="folderForm()"><span class="slot"><span class="blankbook">'+ic('plus')+'Новая коллекция</span></span></button></div>'
+return '<div class="row between"><h1>Коллекции</h1>'+btn('Создать книгу','folderForm()','primary','plus')+'</div><div class="library">'+d.folders.map(volume).join('')+'<button class="volume" onclick="folderForm()"><span class="slot"><span class="blankbook">'+ic('plus')+'Новая коллекция</span></span></button></div>'+btn('Загрузить книгу с уроками','pickCourse()','importBook','book')+(d.folders.some(f=>f.course&&f.title===textbook.title)?'':btn('Добавить учебник Багаутдина','installTextbook()','importBook','book'))
 }
 function draw(){style()
 $('.logo').onclick=()=>go(2)
 $('nav').hidden=tab>=2
 $('nav').innerHTML=[2,1,0].map(i=>btn(['Тренировка','Словарь','Коллекции'][i],'go('+i+')',tab===i?'on':'',['cards','book','folder'][i])).join('')
 $('.tools').innerHTML=icon(d.night?'sun':'moon',d.night?'Дневной режим':'Ночной режим','d.night=!d.night;save();draw()')+icon('settings','Шрифты и размер','settings()')+btn('Добавить','add()','primary','plus')
-if(tab===2){main.innerHTML=home();return}
-main.innerHTML='<div class="row between"><h1>'+['Тренировка','Словарь'][tab]+'</h1>'+btn(nameOf(d.src)+ic('down'),'sources()','source','book')+'</div>'
-if(tab===1){main.innerHTML+='<div class="box stack">'+(d.src<0?'<div class="row between">'+btn('Переименовать','folderForm('+d.src+')','icon')+(d.src< -1?icon('trash','Удалить коллекцию','deleteFolder('+d.src+')'):'')+'</div>':'')+(pool().length?btn('Тренироваться','go(0)','primary')+'<input type="search" placeholder="Поиск по словарю" value="'+esc(query)+'" oninput="query=this.value;dictionary()">':d.src<0?btn('Добавить списком','add()','primary','list'):'')+'<div id="rows"></div></div>';dictionary();return}
+if(tab===2){main.innerHTML=home()+'<input hidden type="file" id="courseInput" accept=".json,application/json" onchange="loadCourse(this)">';return}
+if(tab===3){main.innerHTML=contents();return}
+main.innerHTML=(folder()?.course?btn('К урокам','showContents()','crumb','book'):'')+'<div class="row between"><h1>'+['Тренировка','Словарь'][tab]+'</h1>'+btn((lesson?'Урок '+lesson:folder()?.course?'Все уроки':nameOf(d.src))+ic('down'),'sources()','source','book')+'</div>'
+if(tab===1){main.innerHTML+='<div class="box stack">'+(d.src<0&&!lesson?'<div class="row between">'+(folder().course?'<b>Все уроки</b>':btn('Переименовать','folderForm('+d.src+')','icon'))+(d.src< -1?icon('trash','Удалить коллекцию','deleteFolder('+d.src+')'):'')+'</div>':'')+(pool().length?btn('Тренироваться','go(0)','primary')+'<input type="search" placeholder="Поиск по словарю" value="'+esc(query)+'" oninput="query=this.value;dictionary()">':d.src<0?btn('Добавить списком','add()','primary','list'):'')+'<div id="rows"></div></div>';dictionary();return}
 main.innerHTML+='<div class="modes">'+['Карточки','По буквам','Выбор слова'].map((t,i)=>btn(t,'setMode('+i+')',mode===i?'on':'',['cards','letters','list'][i])).join('')+'</div><div id="practice"></div>'
 if(!cur)next();else practice()}
 function setMode(i){if(i===mode)return;cancelTurn();mode=i;if(result!==null)cur=null;reset();draw()}
@@ -261,8 +327,8 @@ else body='<small>Выбери перевод</small>'+ru+'<div class="grid">'+c
 $('#practice').innerHTML='<section class="card"><div class="face">'+top+'<div class="center" '+(!mode&&cur&&!show?'style="cursor:pointer" onclick="show=true;practice()"':'')+'>'+body+'</div><div class="actions">'+act+'</div></div></section><div class="box stats">'+
 [['cards','Новые',a.filter(w=>!d.scores[w.id]).length,'#eeeafa','#7961b5'],['clock','К повторению',wait.filter(w=>d.scores[w.id]).length,'#fff0dd','#ce681a'],['check','Усвоено',n,'#e1f4eb','#248462']].map(([i,t,v,b,c])=>'<div class="row"><div class="badge" style="background:'+b+';color:'+c+'">'+ic(i)+'</div><div><b>'+v+'</b><small>'+t+'</small></div></div>').join('')+'</div>'+(manual?btn('По расписанию','go(0)'):'')}
 setInterval(()=>{if(!tab&&!cur&&pool().some(w=>due(w)<=Date.now()))next()},10000)
+if(!d.courseVersion&&storageOK){try{importCourse(textbook)}catch{note('Не удалось сохранить учебник. Проверь свободное место.')}}
 draw()
-
 function makeId(){
 if(crypto.randomUUID)return crypto.randomUUID()
 return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,k=>{let n=crypto.getRandomValues(new Uint8Array(1))[0]%16;return (k==='x'?n:n%4+8).toString(16)})

@@ -1,7 +1,7 @@
 const root = new URL(self.registration.scope)
 const prefix = 'arabus:' + root.pathname + ':'
-const version = prefix + '1'
-const files = ['index.html','app.js','books.css','desert.svg','wood.svg','icon192.png','icon512.png','manifest.webmanifest','offline.html']
+const version = prefix + '2'
+const files = ['index.html','course.js','app.js','books.css','desert.svg','wood.svg','icon192.png','icon512.png','manifest.webmanifest','offline.html']
 const urlFor = file => new URL(file, root).href
 self.addEventListener('install', event => event.waitUntil((async () => {
   const cache = await caches.open(version)

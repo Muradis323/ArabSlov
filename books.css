@@ -56,3 +56,4 @@
 @keyframes bloom{0%{opacity:0}20%{opacity:.34}100%{opacity:0}}
 @media(max-width:640px){.slot:before{width:200%;bottom:-19px;height:28px}.slot:after{width:198%;bottom:-18px}.volume:nth-child(even) .slot:before,.volume:nth-child(even) .slot:after{display:none}.slot{margin-bottom:32px}.library{padding:30px 0;gap:32px 0}.volume strong{font-size:16px}.actions .rate{font-size:16px;padding:14px 5px;gap:7px}.blankbook{font-size:14px}.tome,.blankbook{width:75%}}
 @media(prefers-reduced-motion:reduce){.tome,.opening .binding{transition:none}.dust{display:none}}
+.importBook{margin:8px auto;width:100%;color:var(--hot)}#lessons h2{font-size:19px}#lessons .box{margin-top:12px}#lessons progress{margin-top:12px}#lessons .row.between{gap:8px}@media(max-width:520px){#lessons .row button{padding:10px;font-size:14px}#lessons .row{gap:5px}}
