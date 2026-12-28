@@ -56,39 +56,105 @@ function guidePage(next){
 }
 function guideIndex(){lesson=0;guidePage('index')}
 function beginUnit(n){
- unit=units[n-1];stage=0;guidePage('study')
+ unit=units[n-1];if(d.checks?.[checkKey(n)])return startCheck(unit);stage=0;guidePage('study')
 }
 function studyStep(s){
  stage=s
- if(s===2)quiz=shuffle(unit.words).slice(0,3)
- guidePage('study')
+ if(s===2)startCheck(unit)
+ else guidePage('study')
+}
+function importedCheck(n){
+ dlg.close()
+ startCheck({n,words:d.own.filter(w=>w.p===d.src&&w.lesson===n).map(w=>[w.a,w.r]),lines:(folder().sentences?.[n-1]||[]).map(([a,r])=>[r,a])})
+}
+function checkKey(n){return d.src+':'+n}
+function startCheck(u){
+ unit=u;stage=2
+ const key=checkKey(u.n)
+ d.checks??={}
+ const prev=d.checks[key]
+ const valid=(arr,len)=>Array.isArray(arr)&&arr.length<=len&&new Set(arr).size===arr.length&&arr.every(i=>Number.isInteger(i)&&i>=0&&i<len)
+ const size=u.words.length+':'+u.lines.length
+ quiz=prev&&prev.size===size&&valid(prev.words,u.words.length)&&valid(prev.lines,u.lines.length)&&(prev.words.length+prev.lines.length)?
+ prev:{size,words:shuffle(u.words.map((_,i)=>i)),lines:u.lines.map((_,i)=>i)}
+ d.checks[key]=quiz
+ save();nextCheck()
+}
+let checkOptions,miss
+function nextCheck(){
+ miss=false
+ const i=quiz.words[0]
+ if(i!==undefined){
+  const [a,r]=unit.words[i],seen=new Set([r])
+  const others=shuffle(unit.words.map((_,j)=>j)).filter(j=>{
+   const [x,y]=unit.words[j]
+   if(x===a||seen.has(y))return false
+   seen.add(y);return true
+  })
+  checkOptions=shuffle([i,...others.slice(0,3)])
+ }else if(quiz.lines.length){
+  const [r,a]=unit.lines[quiz.lines[0]]
+  round=[{r,a,n:unit.n}];position=0;preparePieces()
+ }else return completeCheck()
+ view='study';go(3)
+}
+function recordCheck(correct){
+ const queue=quiz.words.length?quiz.words:quiz.lines
+ const index=queue.shift()
+ if(!correct)queue.push(index)
+ if(!quiz.words.length&&!quiz.lines.length)return completeCheck()
+ save()
+ if(correct)nextCheck()
+ else{miss=true;draw()}
 }
 function answerWord(i){
- if(unit.words[i]!==quiz[0]){note('Попробуй ещё раз');return}
- quiz.shift()
- if(quiz.length){draw();return}
- const f=guide()
+ if(miss||!quiz.words.length)return
+ const expected=unit.words[quiz.words[0]]
+ if(unit.words[i][1]!==expected[1]){
+  miss={a:expected[0],r:expected[1]}
+  quiz.words.push(quiz.words.shift());save();draw();return
+ }
+ recordCheck(true)
+}
+function completeCheck(){
+ if(quiz.words.length||quiz.lines.length)return
+ delete d.checks[checkKey(unit.n)]
+ const f=folder()
+ if(!f.guide){
+  if(!f.finished.includes(unit.n))f.finished.push(unit.n)
+  save();showContents();note('Урок пройден');return
+ }
  for(const [a,r] of unit.words)if(!d.own.some(w=>w.p===f.id&&w.a===a))d.own.push({id:makeId(),p:f.id,lesson:unit.n,a,r})
  if(!passed(unit.n))d.passed.push(unit.n)
  save();guidePage('complete')
 }
+function checkView(){
+ const u=unit,w=u.words.length-quiz.words.length,l=u.lines.length-quiz.lines.length
+ let top=`<div class="checkMeter"><small>Слова · ${w} из ${u.words.length}</small><small>Предложения · ${l} из ${u.lines.length}</small><progress max="${u.words.length+u.lines.length}" value="${w+l}"></progress></div>`
+ if(miss){
+  const pair=miss===true?round[0]:miss
+  return top+`<section class="box stack finish"><b role="status">Повторим ещё раз</b><div class="checkArabic" lang="ar">${esc(pair.a)}</div><p>${esc(pair.r)}</p>${btn('Дальше','nextCheck()','primary')}</section>`
+ }
+ if(quiz.words.length){
+  const word=u.words[quiz.words[0]]
+  return top+`<section class="box stack finish"><small>Выбери перевод</small><div class="ar" lang="ar">${esc(word[0])}</div>${checkOptions.map(j=>btn(esc(u.words[j][1]),'answerWord('+j+')')).join('')}</section>`
+ }
+ return top+sentenceTask(round[0],true)
+}
 const courseBack=()=>btn('К урокам','guideIndex()','crumb','book')
 const labelUnit=u=>`<div class="guideHead"><small>Урок ${u.n} · Стр. ${u.page}</small><h2 lang="ar">${u.title}</h2></div>`
 function courseIndex(){
- const count=d.passed.length
+ const count=d.passed.length, pending=units.find(u=>d.checks?.[checkKey(u.n)])||units.find(u=>!passed(u.n))
  return btn('Курсы','go(2)','crumb','folder')+`<section class="guideHero"><div class="photo"></div><div><small>Багауддин Мухаммад</small><h1>Учебник арабского языка</h1><p>Первый год обучения</p><progress value="${count}" max="${units.length}"></progress><small>Пройдено уроков · ${count} из ${units.length}</small></div></section>
- <div class="unitTools">${count<units.length?btn('Продолжить · Урок '+units.find(u=>!passed(u.n)).n,'beginUnit('+units.find(u=>!passed(u.n)).n+')','primary'):''}<select aria-label="Перейти к уроку" onchange="if(this.value)beginUnit(+this.value)"><option value="">К уроку…</option>${units.map(u=>'<option value="'+u.n+'">Урок '+u.n+(passed(u.n)?' ✓':'')+'</option>').join('')}</select></div>
- <div class="chapters">${units.map(u=>`<section class="chapter ${passed(u.n)?'finished':''}"><button onclick="beginUnit(${u.n})"><span class="seal">${passed(u.n)?'✓':u.n}</span><span>Урок ${u.n}<small>С. ${u.page} · Слов ${u.words.length} · Фраз ${u.lines.length}</small></span><span lang="ar">${u.title}</span></button></section>`).join('')}</div>`
+ <div class="unitTools">${pending?btn('Продолжить · Урок '+pending.n,'beginUnit('+pending.n+')','primary'):''}<select aria-label="Перейти к уроку" onchange="if(this.value)beginUnit(+this.value)"><option value="">К уроку…</option>${units.map(u=>'<option value="'+u.n+'">Урок '+u.n+(passed(u.n)?' ✓':'')+'</option>').join('')}</select></div>
+ <div class="chapters">${units.map(u=>`<section class="chapter ${passed(u.n)?'finished':''}"><button onclick="beginUnit(${u.n})"><span class="seal">${passed(u.n)?'✓':u.n}</span><span>Урок ${u.n}${d.checks?.[checkKey(u.n)]?'<small>Проверка начата</small>':''}<small>С. ${u.page} · Слов ${u.words.length} · Фраз ${u.lines.length}</small></span><span lang="ar">${u.title}</span></button></section>`).join('')}</div>`
 }
 function studyView(){
  const u=unit,n=u.n
- if(view==='complete')return courseBack()+`<section class="box stack finish"><b class="seal">✓</b><h1>Урок ${n} пройден</h1><p>Слова доступны в словаре, а предложения — в практике.</p>${n<units.length?btn('Следующий урок','beginUnit('+(n+1)+')'):''}</section>`
+ if(view==='complete')return courseBack()+`<section class="box stack finish"><b class="seal">✓</b><h1>Урок ${n} пройден</h1><p>Слов проверено — ${u.words.length}. Предложений собрано — ${u.lines.length}.</p>${n<units.length?btn('Следующий урок','beginUnit('+(n+1)+')'):''}</section>`
  let out=courseBack()+labelUnit(u)+'<div class="steps">'+['Слова','Примеры','Проверка'].map((s,i)=>btn(s,'studyStep('+i+')',stage===i?'on':'')).join('')+'</div>'
- if(stage===2){
- const word=quiz[0],choices=shuffle([word,...shuffle(u.words.filter(w=>w!==word)).slice(0,3)])
- return out+`<section class="box stack finish"><small>Выбери перевод · ${4-quiz.length} из 3</small><div class="ar" lang="ar">${word[0]}</div>${choices.map(w=>btn(esc(w[1]),'answerWord('+u.words.indexOf(w)+')')).join('')}</section>`
- }
- return out+`<p class="guideTip">${u.tip}</p>${stage&&n>5?'<small>Тренировочные фразы по теме урока</small>':''}<div class="pairs">${(stage?u.lines:u.words).map(w=>`<div><span lang="ar">${stage?w[1]:w[0]}</span><span>${stage?w[0]:w[1]}</span></div>`).join('')}</div>`+btn(stage?'Пройти проверку':'К предложениям','studyStep('+(stage+1)+')','primary forward')
+ if(stage===2)return out+checkView()
+ return out+`<p class="guideTip">${u.tip}</p>${stage&&n>5?'<small>Тренировочные фразы и примеры из учебника</small>':''}<div class="pairs">${(stage?u.lines:u.words).map(w=>`<div><span lang="ar">${stage?w[1]:w[0]}</span><span>${stage?w[0]:w[1]}</span></div>`).join('')}</div>`+btn(stage?(d.checks?.[checkKey(n)]?'Продолжить проверку':'Пройти проверку'):'К предложениям','studyStep('+(stage+1)+')','primary forward')
 }
 function assemble(n){
  filterUnit=n
@@ -96,7 +162,8 @@ function assemble(n){
  round=shuffle(left.length?left:all);position=0
  newLine()
 }
-function newLine(){
+function newLine(){preparePieces();go(6)}
+function preparePieces(){
  const item=round[position]
  if(item){
   const words=parts(item.a)
@@ -104,16 +171,16 @@ function newLine(){
   if(bank.filter(s=>words.includes(s)).join(' ')===words.join(' ')){const first=bank.findIndex(s=>words.includes(s)),last=bank.findLastIndex(s=>words.includes(s));[bank[first],bank[last]]=[bank[last],bank[first]]}
   chosen=[];verdict=''
  }
- go(6)
 }
 function movePiece(i,take){
- if(verdict==='ok')return
+ if(verdict==='ok'||(tab===3&&miss))return
  if(take){if(chosen.length>=parts(round[position].a).length||chosen.includes(i))return;chosen.push(i)}
  else chosen.splice(i,1)
  verdict=''
  if(chosen.length===parts(round[position].a).length){
   const item=round[position]
   verdict=chosen.map(j=>bank[j]).join(' ')===parts(item.a).join(' ')?'ok':'bad'
+  if(tab===3&&stage===2)return recordCheck(verdict==='ok')
   if(verdict==='ok'&&!solvedFor().includes(item.id)){solvedFor().push(item.id);save()}
  }
  draw()
@@ -125,12 +192,15 @@ function buildView(){
  if(!all.length)return heading+'<div class="box stack">Пройди урок, чтобы здесь появились предложения.'+btn('К урокам','showContents()','primary')+'</div>'
  const head=heading+`<select class="practiceSelect" aria-label="Практика по уроку" onchange="assemble(+this.value)"><option value="0">Все пройденные уроки</option>${unlocked(folder()).filter(u=>u.lines.length).map(u=>`<option value="${u.n}" ${u.n===filterUnit?'selected':''}>Урок ${u.n}</option>`).join('')}</select><small>Собрано ${all.filter(t=>solvedFor().includes(t.id)).length} из ${all.length}</small>`
  if(!item)return head+'<div class="box stack finish"><h2>Все предложения собраны!</h2>'+btn('Повторить','assemble(filterUnit)','primary')+btn('К практике','go(5)')+'</div>'
+ return head+sentenceTask(item,false)
+}
+function sentenceTask(item,checking){
  const ok=verdict==='ok'
- return head+`<section class="box stack finish"><small>Урок ${item.n} · ${position+1} из ${round.length}</small><h2>${esc(item.r)}</h2>
+ return `<section class="box stack finish"><small>${checking?'Собери предложение':'Урок '+item.n+' · '+(position+1)+' из '+round.length}</small><h2>${esc(item.r)}</h2>
  <div class="chips answer ${verdict}" dir="rtl">${ok?`<span lang="ar">${esc(item.a)}</span>`:chosen.map((j,i)=>btn(esc(bank[j]),'movePiece('+i+',false)')).join('')||'<small dir="ltr">Собери фразу справа налево</small>'}</div>
  <div class="chips" dir="rtl">${ok?'':bank.map((s,i)=>chosen.includes(i)?'':btn(esc(s),'movePiece('+i+',true)')).join('')}</div>
  <div role="status">${ok?'Верно!':verdict?'Проверь слова и порядок. Нажми на лишнее слово, чтобы убрать его.':'Выбрано '+chosen.length+' из '+parts(item.a).length+' · Есть лишние слова'}</div>
- ${ok?btn(position+1===round.length?'Завершить':'Дальше','position++;newLine()','primary'):btn('Сначала','chosen=[];verdict="";draw()')+'<details><summary>Подсказка</summary><span lang="ar">'+esc(item.a)+'</span></details>'}</section>`
+ ${ok?btn(position+1===round.length?'Завершить':'Дальше','position++;newLine()','primary'):btn('Сначала','chosen=[];verdict="";draw()')+(checking?'':'<details><summary>Подсказка</summary><span lang="ar">'+esc(item.a)+'</span></details>')}</section>`
 }
 function renderGuide(){return '<div class="guide'+(view==='index'?'':' folio')+'">'+(view==='index'?courseIndex():studyView())+'</div>'}
 
@@ -153,12 +223,7 @@ function solvedFor(f=folder()){return f.guide?d.solved:(f.solved??=[])}
 function readImported(n){
  const words=d.own.filter(w=>w.p===d.src&&w.lesson===n).map(w=>[w.a,w.r])
  const lines=folder().sentences?.[n-1]||[]
- modal('Урок '+n,'<div class="pairs">'+[...words,...lines].map(([a,r])=>'<div><span lang="ar">'+esc(a)+'</span><span>'+esc(r)+'</span></div>').join('')+'</div>'+btn('Завершить урок','finishImported('+n+')','primary'))
-}
-function finishImported(n){
- const f=folder()
- if(!f.finished.includes(n))f.finished.push(n)
- dlg.close();save();draw();note('Урок пройден')
+ modal('Урок '+n,'<div class="pairs">'+[...words,...lines].map(([a,r])=>'<div><span lang="ar">'+esc(a)+'</span><span>'+esc(r)+'</span></div>').join('')+'</div>'+btn('Пройти проверку','importedCheck('+n+')','primary'))
 }
 function openSection(p,t){
  d.src=p;lesson=0;view='index'

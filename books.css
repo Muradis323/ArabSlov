@@ -197,3 +197,8 @@ body:not(.dark) header,body:not(.dark) nav[aria-label]{
  border-color:#98653a47
 }
 body:not(.dark) .volume small{color:#523d29}
+.checkMeter{display:grid;grid-template-columns:auto auto;justify-content:space-between;gap:9px;margin:20px 0 0}
+.checkMeter progress{grid-column:1/-1;width:100%;height:7px;accent-color:var(--green)}
+.checkArabic{font:400 clamp(29px,calc(var(--as)*.62),54px)/1.65 var(--af)}
+.folio .finish .ar{font-size:min(var(--as),54px);overflow-wrap:anywhere}
+.folio .finish>button{min-height:48px}
