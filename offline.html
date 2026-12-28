@@ -398,7 +398,7 @@ const raw=JSON.parse(await file.text()),v=raw.state
 if(raw.arabus!==1||!Array.isArray(v.folders)||!Array.isArray(v.own)||!v.scores)throw Error()
 const ids=new Set(),books=new Set(),scores={}
 const folders=v.folders.map(f=>{
-if(!Number.isSafeInteger(f.id)||f.id>=0||books.has(f.id)||typeof f.title!=='string'||!f.title.trim()||!tones.includes(f.tone))throw Error()
+if(!Number.isSafeInteger(f.id)||f.id>=0||books.has(f.id)||typeof f.title!=='string'||!f.title.trim()||!tones.includes(f.tone)&&f.tone!=='#213e38')throw Error()
 books.add(f.id);return {id:f.id,title:f.title,tone:f.tone,course:f.course===true,guide:f.guide===true&&f.course===true&&f.title===guideName,partial:Array.isArray(f.partial)?f.partial.filter(Number.isInteger):[]}
 })
 if(!books.has(-1))throw Error()
@@ -419,7 +419,7 @@ if(!confirm('Заменить текущие книги и прогресс да
 try{localStorage.setItem('arabus1',JSON.stringify(state))}catch{alert('Не удалось записать копию. Данные не изменены.');return}
 d=state;prepareGuide();if(!d.folders.some(f=>f.course&&f.title===textbook.title))importCourse(textbook);else{d.courseVersion=1;save()}lesson=0;dlg.close();go(2);note('Копия восстановлена')
 }
-const release='4'
+const release='5'
 const hosted=false
 let registration,available=false,busy=false,updateText='',offlineInfo='Данные хранятся на устройстве'
 function paintUpdate(){
