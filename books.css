@@ -83,3 +83,39 @@ dialog summary{cursor:pointer;padding:9px 0;color:var(--mut)}
 dialog[open]{max-height:92dvh;overscroll-behavior:contain}
 dialog .stack{grid-template-columns:minmax(0,1fr)}
 @media(max-width:500px){dialog{padding:16px}dialog>.stack{gap:12px}}
+.photo{background:#971727 url(cover.webp) 49% 49%/174% 124% no-repeat;border-radius:4px 8px 8px 4px}
+.guide{max-width:620px;margin:auto}
+.guideHero{display:grid;grid-template-columns:29% 1fr;gap:6%;align-items:center;margin:15px 0 24px}
+.guideHero .photo{aspect-ratio: .705;box-shadow:3px 3px #d4bd9e,4px 4px #872033,0 8px 14px #311b1230}
+.guideHero h1{font-size:clamp(20px,5.6vw,32px);line-height:1.13;margin:6px 0}
+.guideHero p{margin:0 0 10px;color:var(--mut);font-size:14px}
+.guideHero progress{width:100%;margin-bottom:5px}
+.guideTabs,.steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.guideTabs button,.steps button{padding:10px 4px;gap:6px;font-size:15px;min-height:46px}
+.guideTabs b{color:var(--hot)}
+.steps{grid-template-columns:repeat(3,1fr)}
+.chapters,.pairs{display:grid;gap:10px;margin:18px 0}
+.chapter,.pairs{border-radius:18px;background:var(--paper);border:1px solid var(--line)}
+.chapter>button{width:100%;display:grid;grid-template-columns:auto 1fr auto;text-align:left;background:none;border:0;padding:14px;gap:12px}
+.chapter small{display:block;font-weight:400;margin-top:4px;font-size:12px}
+.chapter [lang],.guideHead [lang]{font-size:clamp(23px,6vw,32px);font-family:NaskhArabic}
+.chapter .guideTabs{padding:0 12px 12px}
+.chapter.finished,.guide .ok{background:var(--mint);color:var(--green)}
+.seal{display:grid;place-items:center;background:var(--wash);color:var(--hot);width:36px;height:36px;border-radius:50%}
+.finished .seal,.finish .seal{background:var(--green);color:var(--paper)}
+.finish .seal{margin:auto}
+.guideHead{display:flex;align-items:center;justify-content:space-between;margin:12px 0}
+.guideTip{line-height:1.55;background:var(--wash);padding:16px;border-radius:16px;unicode-bidi:plaintext}
+.pairs{gap:0}
+.pairs>div{display:flex;flex-direction:column;align-items:center;text-align:center;padding:13px 10px;gap:2px}
+.pairs>div+div{border-top:1px solid var(--line)}
+.pairs span:last-child{font-family:var(--rf);font-size:clamp(16px,calc(var(--rs)*.63),26px)}
+.pairs [lang],.chips button,.finish [lang]:not(.ar){font-family:var(--af);font-size:clamp(26px,calc(var(--as)*.53),46px);line-height:1.65}
+.guide .forward,.practiceSelect{width:100%;margin:12px 0}
+.finish{text-align:center;line-height:1.45}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
+.chips button{padding:4px 12px;min-height:52px;color:var(--ink)}
+.chips.answer{min-height:90px;padding:10px;border:1px dashed var(--mut);border-radius:16px}
+.chips.bad{border-color:#d54845}
+.chips:empty{display:none}
+@media(max-width:420px){.chapter>button{padding:12px 9px;gap:8px}.guideTabs button{font-size:14px}.guideTabs svg{width:17px}.guide .box{padding:14px}.guideHero small{font-size:12px}}
