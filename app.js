@@ -158,7 +158,7 @@ if(!confirm('Заменить текущие книги и прогресс да
 try{localStorage.setItem('arabus1',JSON.stringify(state))}catch{alert('Не удалось записать копию. Данные не изменены.');return}
 d=state;prepareGuide();save();lesson=0;dlg.close();go(2);note('Копия восстановлена')
 }
-const release='8'
+const release='9'
 const hosted=/^https?:$/.test(location.protocol)
 let registration,available=false,busy=false,updateText='',offlineInfo='Данные хранятся на устройстве'
 function paintUpdate(){

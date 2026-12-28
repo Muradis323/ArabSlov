@@ -182,3 +182,18 @@ main{margin-bottom:calc(108px + env(safe-area-inset-bottom))}
  .sentencePage .chips{gap:7px}
  .sentencePage .box{padding-inline:0}
 }
+
+/* Light maple behind all screens, with a lighter finish on the two bars. */
+body:not(.dark){
+ --bg:#efd7b6;--mut:#594737;--hot:#a63b13;
+ --woodgrain:url(maple.webp);
+ background-color:var(--bg);background-image:var(--woodgrain);
+ background-size:640px 480px;background-position:center top;
+}
+body:not(.dark) header,body:not(.dark) nav[aria-label]{
+ background-color:#f8ead6;
+ background-image:linear-gradient(#fff8ebb8,#fff8ebb8),var(--woodgrain);
+ background-size:640px 480px;background-position:center top;
+ border-color:#98653a47
+}
+body:not(.dark) .volume small{color:#523d29}
