@@ -183,20 +183,6 @@ main{margin-bottom:calc(108px + env(safe-area-inset-bottom))}
  .sentencePage .box{padding-inline:0}
 }
 
-/* Light maple behind all screens, with a lighter finish on the two bars. */
-body:not(.dark){
- --bg:#efd7b6;--mut:#594737;--hot:#a63b13;
- --woodgrain:url(maple.webp);
- background-color:var(--bg);background-image:var(--woodgrain);
- background-size:640px 480px;background-position:center top;
-}
-body:not(.dark) header,body:not(.dark) nav[aria-label]{
- background-color:#f8ead6;
- background-image:linear-gradient(#fff8ebb8,#fff8ebb8),var(--woodgrain);
- background-size:640px 480px;background-position:center top;
- border-color:#98653a47
-}
-body:not(.dark) .volume small{color:#523d29}
 .checkMeter{display:grid;grid-template-columns:auto auto;justify-content:space-between;gap:9px;margin:20px 0 0}
 .checkMeter progress{grid-column:1/-1;width:100%;height:7px;accent-color:var(--green)}
 .checkArabic{font:400 clamp(29px,calc(var(--as)*.62),54px)/1.65 var(--af)}
@@ -222,3 +208,57 @@ body:not(.dark) .volume small{color:#523d29}
 .knownRow button{min-height:44px;width:100%;font-size:14px}
 #learnedQuery{font-size:16px}
 @media(prefers-reduced-motion:reduce){.wordFace{transition:none}}
+/* Cream paper, pine ink and muted brass */
+body{
+ --bg:#f8f0e6;--ink:#172a1b;--mut:#685f52;--line:#e4d7c6;--paper:#fffaf2;
+ --card:#fff8ed;--hot:#254c30;--wash:#e6eadc;--mint:#dfeddf;--green:#27633f;
+ --pine:#203f28;--gold:#926127;--lift:0 3px 9px #58391a0b;
+ accent-color:var(--green)
+}
+body.dark{
+ --bg:#151d18;--ink:#faf3e6;--mut:#c6c2b5;--line:#39483e;--paper:#202d24;
+ --card:#253129;--hot:#bbdfbd;--wash:#34493b;--mint:#244534;--green:#a4deb6;
+ --pine:#345e40;--gold:#e4bd7d;--lift:0 3px 10px #0001
+}
+header,nav[aria-label]{background:var(--bg);border-color:var(--line)}
+nav[aria-label]{box-shadow:0 -4px 18px #30170505}
+.logo,h1,.guideHero h1,.sectionList h1{font-family:Georgia,Serif,serif;font-weight:700;letter-spacing:-.04em}
+.logo{gap:7px}
+.logo rect{fill:var(--pine)}
+.logo path{fill:#fff5e3}
+.tools .icon,nav[aria-label] button{color:var(--ink)}
+nav[aria-label] button.on{background:transparent;color:var(--hot);font-weight:700}
+nav[aria-label] button.on svg{background:var(--pine);color:#fff8eb;border-radius:50%;box-shadow:0 0 0 4px var(--pine);padding:2px}
+nav[aria-label] button{gap:7px}
+button,input,textarea,select,.folio button,.folio select,.actions .rate,.brain{border-radius:11px}
+button.primary,.actions .rate.ok,.folio .primary,.folio .steps .on,.modes button.on,.wordActions .learnWord,.brain,button.loadCourse{
+ background:var(--pine)!important;color:#fffbf2!important;border-color:transparent;box-shadow:var(--lift)
+}
+button.primary:hover,.primary:active{filter:brightness(1.12)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button.loadCourse{font-size:14px;padding:11px 14px;gap:7px}
+.brain b{background:#fff4dc;color:#21432c}
+.modes,.box,.card,dialog,.chapter,.sectionBook,.sample,.pairs,.chips.answer,.guideTip,.dust{border-radius:14px}
+.sectionBook,.chapter,.card,.box,.modes{box-shadow:var(--lift)}
+.modes button{border-radius:9px}
+.seal{border-radius:10px}
+.chapter:not(.finished) .seal{background:var(--bg);color:var(--gold)}
+.sectionBook>svg,.guideHero p,.volume small:last-of-type{color:var(--gold)}
+.guide.folio{
+ --ink:#1f3020;--mut:#67563e;--line:#decdb5;--paper:#fffaf0;--hot:#24492f;
+ --wash:#e8ebde;--leaf:#faf0df;--edge:#90613312;--stamp:#996928;--tab:var(--pine);
+ border-radius:13px;box-shadow:inset 0 0 18px var(--edge),0 3px 0 #e7dac6,var(--lift)
+}
+.dark .guide.folio{--leaf:#252d24;--paper:#303b30;--hot:#bce0c0;--line:#59614c;--tab:var(--pine);box-shadow:var(--lift)}
+.guide.folio .steps .on{background:var(--pine)}
+.folio .chips button,.sentencePage .chips button{box-shadow:0 1px 0 var(--line)}
+dialog::backdrop{background:#13231870}
+@media(max-width:680px){h1{font-size:27px}.logo{font-size:24px}}
+@media(max-width:360px){h1{font-size:23px}button.loadCourse{padding:10px;font-size:13px}}
+@media(max-width:375px){
+ .logo{font-size:20px;gap:4px}
+ .logo svg{width:29px}
+ .tools button{padding:10px 7px}
+ .tools .primary{font-size:13px;margin:0}
+ .bar{gap:4px}
+}

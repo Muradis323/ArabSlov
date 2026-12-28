@@ -159,7 +159,7 @@ if(!confirm('Заменить текущие книги и прогресс да
 try{localStorage.setItem('arabus1',JSON.stringify(state))}catch{alert('Не удалось записать копию. Данные не изменены.');return}
 d=state;prepareGuide();save();lesson=0;dlg.close();go(2);note('Копия восстановлена')
 }
-const release='12'
+const release='13'
 const hosted=/^https?:$/.test(location.protocol)
 let registration,available=false,busy=false,updateText='',offlineInfo='Данные хранятся на устройстве'
 function paintUpdate(){
@@ -364,7 +364,7 @@ let decoration='<span class="gilt"><i>✧</i><b style="font-size:'+ (f.title.len
 return '<button class="volume" onclick="openBook(this,'+id+')"><span class="slot"><span class="tome" style="--cloth:'+(f?.tone||'#14372c')+'"><span class="binding cloth">'+decoration+'</span></span></span><strong>'+title+'</strong>'+(f.course?'<small>'+new Set(d.own.filter(w=>w.p===id).map(w=>w.lesson)).size+' уроков</small>':'')+summary(id)+'</button>'
 }
 function home(){
-return '<div class="row between"><h1>Курсы</h1>'+btn('Загрузить курс','pickCourse()','','book')+'</div><div class="library">'+courses().map(volume).join('')+'</div>'
+return '<div class="row between"><h1>Курсы</h1>'+btn('Загрузить курс','pickCourse()','loadCourse','book')+'</div><div class="library">'+courses().map(volume).join('')+'</div>'
 }
 function draw(){applyAppearance()
 $('.logo').onclick=()=>go(2)
@@ -460,7 +460,7 @@ else if(mode===1){let s=picks.map(i=>tiles[i]).join('');body='<small>Собер�
 else if(choices.length<2)body='<p>Для выбора нужны хотя бы два слова с разными переводами в этой коллекции.</p>'+btn('Карточки','setMode(0)','primary')+(d.src<0?btn('Добавить слова','add()'):'')
 else body='<small>Выбери перевод</small>'+ru+'<div class="grid">'+choices.map((w,i)=>btn(esc(w.a),'grade(choices['+i+']===cur)','ar')).join('')+'</div>'}
 $('#practice').innerHTML='<section class="card"><div class="face">'+top+'<div class="center" '+(!mode&&cur&&!show?'style="cursor:pointer" onclick="show=true;practice()"':'')+'>'+body+'</div><div class="actions">'+act+'</div></div></section><div class="box stats">'+
-[['cards','Новые',a.filter(w=>!d.scores[w.id]).length,'#eeeafa','#7961b5'],['clock','К повторению',wait.filter(w=>d.scores[w.id]).length,'#fff0dd','#ce681a'],['check','Усвоено',n,'#e1f4eb','#248462']].map(([i,t,v,b,c])=>'<div class="row"><div class="badge" style="background:'+b+';color:'+c+'">'+ic(i)+'</div><div><b>'+v+'</b><small>'+t+'</small></div></div>').join('')+'</div>'+(manual?btn('По расписанию','go(0)'):'')}
+[['cards','Новые',a.filter(w=>!d.scores[w.id]).length,'#f3e7d2','#875a26'],['clock','К повторению',wait.filter(w=>d.scores[w.id]).length,'#fff0dd','#96511e'],['check','Усвоено',n,'#e1f4eb','#27633f']].map(([i,t,v,b,c])=>'<div class="row"><div class="badge" style="background:'+b+';color:'+c+'">'+ic(i)+'</div><div><b>'+v+'</b><small>'+t+'</small></div></div>').join('')+'</div>'+(manual?btn('По расписанию','go(0)'):'')}
 setInterval(()=>{if(!tab&&!cur&&trainingWords().some(w=>due(w)<=Date.now()))next()},10000)
 prepareGuide();save();draw()
 function makeId(){
