@@ -119,34 +119,14 @@ dialog .stack{grid-template-columns:minmax(0,1fr)}
 .chips.bad{border-color:#d54845}
 .chips:empty{display:none}
 @media(max-width:420px){.chapter>button{padding:12px 9px;gap:8px}.guideTabs button{font-size:14px}.guideTabs svg{width:17px}.guide .box{padding:14px}.guideHero small{font-size:12px}}
-/* Book paper, scoped to the open lesson and its exercises. */
-.guide.folio{
- --ink:#382516;--mut:#725337;--line:#96632d52;--paper:#fff8df7a;--hot:#812b1e;--wash:#a25b2319;
- --leaf:#faedcd;--edge:#924d1438;--stamp:#a07338;--tab:#862f22;
- color:var(--ink);padding:clamp(19px,5vw,40px);margin:0 auto;
- border-radius:4px 11px 10px 4px;border:1px solid var(--line);
- background:url(paper.svg),linear-gradient(90deg,var(--edge),transparent 5%,transparent 97%,var(--edge)),radial-gradient(ellipse at 100% 0,var(--edge),transparent 33%),radial-gradient(ellipse at 4% 98%,var(--edge),transparent 30%),var(--leaf);
- box-shadow:inset 0 0 26px var(--edge),inset 5px 0 6px #36180018,0 2px var(--leaf),0 3px #997649,0 5px var(--leaf),0 6px #95724c,0 12px 28px #41270d25;
- outline:1px solid var(--line);outline-offset:-9px
-}
-.dark .guide.folio{--ink:#f6e7cb;--mut:#d9bf97;--hot:#ffc592;--line:#d8b07554;--leaf:#33281e;--edge:#120a0570;--paper:#4d3c2d90;--wash:#c9985c25;--stamp:#c6a56f;--tab:#82352b}
-.folio .guideHead{border-block:3px double var(--line);padding:8px 0;margin:4px 0 18px}
-.folio .guideHead small,.folio h1,.folio .finish h2,.folio .guideTip{font-family:Georgia,"Times New Roman",serif}
-.folio .guideHead small{font-size:16px;color:var(--mut)}
+/* Lessons use the same surfaces as the dictionary and practice. */
+.folio .guideHead{gap:12px;margin:12px 0 18px}
 .folio .guideHead h2{color:var(--hot);margin:0}
-.folio .guideTip{font-size:18px;padding:12px 4px;margin:10px 0;background:none}
-.folio .pairs,.folio .box{background:transparent;border:none;box-shadow:none}
-.folio .pairs{margin-top:0}
-.folio .pairs>div{position:relative;padding:14px 2px}
-.folio .pairs>div+div:before{content:"◆";position:absolute;top:-7px;font:11px/13px Georgia;color:var(--stamp);background:var(--leaf);padding:0 7px}
+.folio .guideTip{margin:16px 0}
+.folio .pairs{box-shadow:var(--lift);overflow-wrap:anywhere}
 .folio .pairs span:last-child{color:var(--mut)}
-.folio .primary,.folio .steps .on{background:var(--tab);color:#fff6dc}
-.folio button,.folio select{border-radius:7px}
-.folio .box{padding-inline:0}
-.folio .chips button{box-shadow:0 2px 0 var(--line)}
 .folio .answer.ok{background:var(--mint)}
-.folio:after{content:"❧";display:block;text-align:center;font:26px/1 Georgia;color:var(--stamp);margin-top:18px}
-@media(max-width:480px){.guide.folio{margin:-10px -6px 0;padding:19px 16px}.folio .guideHead small{font-size:14px}.folio .steps button{font-size:14px}}
+@media(max-width:480px){.folio .steps button{font-size:14px}}
 nav[aria-label]{display:flex;position:fixed;inset:auto 0 0;background:var(--paper);border-top:1px solid var(--line);padding:6px max(6px,calc(50vw - 330px)) calc(6px + env(safe-area-inset-bottom));z-index:20;box-shadow:0 -4px 18px #30170508;gap:4px}
 nav[aria-label] button{flex:1;flex-direction:column;font-size:13px;gap:4px;padding:7px 2px;min-height:55px}
 nav[aria-label] svg{width:23px;height:23px}
@@ -244,13 +224,6 @@ button.loadCourse{font-size:14px;padding:11px 14px;gap:7px}
 .seal{border-radius:10px}
 .chapter:not(.finished) .seal{background:var(--bg);color:var(--gold)}
 .sectionBook>svg,.guideHero p,.volume small:last-of-type{color:var(--gold)}
-.guide.folio{
- --ink:#1f3020;--mut:#67563e;--line:#decdb5;--paper:#fffaf0;--hot:#24492f;
- --wash:#e8ebde;--leaf:#faf0df;--edge:#90613312;--stamp:#996928;--tab:var(--pine);
- border-radius:13px;box-shadow:inset 0 0 18px var(--edge),0 3px 0 #e7dac6,var(--lift)
-}
-.dark .guide.folio{--leaf:#252d24;--paper:#303b30;--hot:#bce0c0;--line:#59614c;--tab:var(--pine);box-shadow:var(--lift)}
-.guide.folio .steps .on{background:var(--pine)}
 .folio .chips button,.sentencePage .chips button{box-shadow:0 1px 0 var(--line)}
 dialog::backdrop{background:#13231870}
 @media(max-width:680px){h1{font-size:27px}.logo{font-size:24px}}
