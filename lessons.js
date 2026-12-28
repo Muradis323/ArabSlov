@@ -32,6 +32,10 @@ for(let i=0;i<2;i++){
    u.lines.push([p+' '+adj[1].split(' ')[0].toLowerCase()+'.',u.words[ar[j]][0]+' '+adj[0]])
  })
 }
+for(const [i,[title,page,tip,lines]] of textbook.extra.entries()){
+ const n=i+6
+ units.push({n,title:'الدَّرْسُ '+title,page,tip,words:textbook.lessons[n-1],lines})
+}
 const guideName='Первый год обучения'
 const guide=()=>d.folders.find(f=>f.guide)
 function prepareGuide(){
@@ -73,6 +77,7 @@ const labelUnit=u=>`<div class="guideHead"><small>Урок ${u.n} · Стр. ${u
 function courseIndex(){
  const count=d.passed.length
  return btn('Курсы','go(2)','crumb','folder')+`<section class="guideHero"><div class="photo"></div><div><small>Багауддин Мухаммад</small><h1>Учебник арабского языка</h1><p>Первый год обучения</p><progress value="${count}" max="${units.length}"></progress><small>Пройдено уроков · ${count} из ${units.length}</small></div></section>
+ <div class="unitTools">${count<units.length?btn('Продолжить · Урок '+units.find(u=>!passed(u.n)).n,'beginUnit('+units.find(u=>!passed(u.n)).n+')','primary'):''}<select aria-label="Перейти к уроку" onchange="if(this.value)beginUnit(+this.value)"><option value="">К уроку…</option>${units.map(u=>'<option value="'+u.n+'">Урок '+u.n+(passed(u.n)?' ✓':'')+'</option>').join('')}</select></div>
  <div class="chapters">${units.map(u=>`<section class="chapter ${passed(u.n)?'finished':''}"><button onclick="beginUnit(${u.n})"><span class="seal">${passed(u.n)?'✓':u.n}</span><span>Урок ${u.n}<small>С. ${u.page} · Слов ${u.words.length} · Фраз ${u.lines.length}</small></span><span lang="ar">${u.title}</span></button></section>`).join('')}</div>`
 }
 function studyView(){
@@ -83,7 +88,7 @@ function studyView(){
  const word=quiz[0],choices=shuffle([word,...shuffle(u.words.filter(w=>w!==word)).slice(0,3)])
  return out+`<section class="box stack finish"><small>Выбери перевод · ${4-quiz.length} из 3</small><div class="ar" lang="ar">${word[0]}</div>${choices.map(w=>btn(esc(w[1]),'answerWord('+u.words.indexOf(w)+')')).join('')}</section>`
  }
- return out+`<p class="guideTip">${u.tip}</p><div class="pairs">${(stage?u.lines:u.words).map(w=>`<div><span lang="ar">${stage?w[1]:w[0]}</span><span>${stage?w[0]:w[1]}</span></div>`).join('')}</div>`+btn(stage?'Пройти проверку':'К предложениям','studyStep('+(stage+1)+')','primary forward')
+ return out+`<p class="guideTip">${u.tip}</p>${stage&&n>5?'<small>Тренировочные фразы по теме урока</small>':''}<div class="pairs">${(stage?u.lines:u.words).map(w=>`<div><span lang="ar">${stage?w[1]:w[0]}</span><span>${stage?w[0]:w[1]}</span></div>`).join('')}</div>`+btn(stage?'Пройти проверку':'К предложениям','studyStep('+(stage+1)+')','primary forward')
 }
 function assemble(n){
  filterUnit=n
@@ -161,15 +166,15 @@ function openSection(p,t){
 }
 function sectionList(t){
  const practiceMode=t===5
- const rows=courses().map(f=>{
+ const rows=[...courses(),...(practiceMode?[]:visibleBooks().filter(f=>!f.course))].map(f=>{
   const words=pool(f.id),lines=pairsFor(0,f)
   const total=practiceMode?lines.length:words.length
   const count=practiceMode?lines.filter(l=>solvedFor(f).includes(l.id)).length:words.filter(done).length
   const title=f.guide?'Учебник арабского языка':esc(f.title)
-  const caption=total?(practiceMode?'Собрано фраз':'Усвоено слов')+' · '+count+' из '+total:practiceMode&&!f.guide&&!f.sentences?.some(a=>a.length)?'В курсе нет предложений':'Откроется после прохождения урока'
+  const caption=!f.course&&!total?'Добавить слова':total?(practiceMode?'Собрано фраз':'Усвоено слов')+' · '+count+' из '+total:practiceMode&&!f.guide&&!f.sentences?.some(a=>a.length)?'В курсе нет предложений':'Откроется после прохождения урока'
   return `<button class="sectionBook" onclick="openSection(${f.id},${t})"><span class="miniBook ${f.guide?'photo':''}" style="background-color:${f.tone}"></span><span><strong>${title}</strong>${f.guide?'<small>Первый год обучения</small>':''}<small>${caption}</small>${total?'<progress max="'+total+'" value="'+count+'"></progress>':''}</span>${ic('down')}</button>`
  }).join('')
- return '<h1>'+(practiceMode?'Практика':'Словари')+'</h1><p class="muted">'+(practiceMode?'Собирай предложения из пройденных уроков. Среди вариантов есть лишние слова.':'Здесь собраны слова из всех пройденных уроков каждого курса.')+'</p><div class="sectionList">'+rows+'</div>'+(practiceMode?'':personalBooks())
+ return '<h1>'+(practiceMode?'Практика':'Словари')+'</h1><p class="muted">'+(practiceMode?'Собирай предложения из пройденных уроков. Среди вариантов есть лишние слова.':'Здесь собраны слова из всех пройденных уроков каждого курса.')+'</p><div class="sectionList">'+rows+'</div>'+(practiceMode?'':btn('Создать словарь','folderForm()','newDict','plus'))
 }
 function parts(s){return s.replace(/[؟،.!?؛]/g,'').replace(/\s+—\s+/g,' ').trim().split(/\s+/).filter(Boolean)}
 const families=[
@@ -192,7 +197,12 @@ function decoys(words){
   if(extra.length===limit)break
  }
  if(extra.length<limit){
-  const more=shuffle([...pool().flatMap(w=>parts(w.a)),...families[0],...families[1]])
+  const bases=words.map(clean)
+  const more=shuffle([...new Set([...pool().flatMap(w=>parts(w.a)),...families[0],...families[1]])])
+   .filter(s=>!/[،ـ]/.test(s)&&!bases.includes(clean(s)))
+   .map(s=>{const a=clean(s);return {s,rank:Math.max(...bases.map(b=>
+    (a.slice(0,3)===b.slice(0,3)?5:0)+(a.at(-1)===b.at(-1)?2:0)+(a[0]===b[0]?2:0)-Math.abs(a.length-b.length)))}})
+   .sort((a,b)=>b.rank-a.rank).map(x=>x.s)
   for(const s of more){add(s);if(extra.length===limit)break}
  }
  return extra

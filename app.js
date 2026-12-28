@@ -120,7 +120,7 @@ function applyAppearance(){document.body.classList.toggle('dark',d.night);for(le
 function go(t){if(t===2||t>=4)lesson=0;cancelTurn();retries.clear();turns=0;if(t>=2)mode=0;window.scrollTo(0,0);tab=t;query='';manual=false;cur=null;draw()}
 function source(p,t=tab){view="index";lesson=0;d.src=p;if(folder()?.course&&t===1&&tab===2)t=3;save();dlg.close();go(t)}
 function modal(t,s){dlg.innerHTML='<div class="stack"><div class="row between"><h2>'+t+'</h2>'+icon('x','Закрыть','dlg.close()')+'</div>'+s+'</div>';dlg.showModal()}
-const visibleBooks=()=>d.folders.filter(f=>!(f.course&&f.title===textbook.title))
+const visibleBooks=()=>d.folders.filter(f=>!(f.course&&f.title===textbook.title)&&(f.id!==-1||d.own.some(w=>w.p===-1)))
 function sources(){modal('Набор слов',visibleBooks().map(f=>f.id).map(p=>btn(nameOf(p)+' · '+pool(p).length,'source('+p+')',p===d.src?'on':'','book')).join(''))}
 function backup(){
 const link=document.createElement('a')
@@ -158,7 +158,7 @@ if(!confirm('Заменить текущие книги и прогресс да
 try{localStorage.setItem('arabus1',JSON.stringify(state))}catch{alert('Не удалось записать копию. Данные не изменены.');return}
 d=state;prepareGuide();save();lesson=0;dlg.close();go(2);note('Копия восстановлена')
 }
-const release='7'
+const release='8'
 const hosted=/^https?:$/.test(location.protocol)
 let registration,available=false,busy=false,updateText='',offlineInfo='Данные хранятся на устройстве'
 function paintUpdate(){
@@ -229,7 +229,7 @@ try{localStorage.setItem('arabus1',JSON.stringify(d))}catch{d.own=prev;$('#error
 source(target,1);note('Добавлено карточек — '+out.length)
 }
 function remove(id){let w=d.own.find(w=>w.id===id);modal('Удалить карточку?','<center><div class="ar">'+esc(w.a)+'</div>'+esc(w.r)+'</center><small>Прогресс по этому слову тоже удалится.</small>'+btn('Удалить','erase(\''+id+'\')','primary')+btn('Отмена','dlg.close()'))}
-function erase(id){d.own=d.own.filter(w=>w.id!==id);delete d.scores[id];save();dlg.close();draw()}
+function erase(id){d.own=d.own.filter(w=>w.id!==id);delete d.scores[id];save();dlg.close();if(d.src===-1&&!pool().length)go(4);else draw()}
 function dictionary(){let a=pool().filter(w=>clean(w.a+' '+w.r).toLowerCase().includes(clean(query).toLowerCase()))
 $('#rows').innerHTML='<small>Карточек — '+a.length+'</small>'+a.map(w=>'<div class="row item"><div><div class="ru">'+esc(w.r)+'</div><small>'+(w.lesson?'Урок '+w.lesson:nameOf(w.p))+' · '+levels[level(w)]+'</small></div><div lang="ar">'+esc(w.a)+'</div>'+icon('trash','Удалить','remove(\''+w.id+'\')')+'</div>').join('')+(a.length?'':'<p>Слов пока нет</p>')}
 function folderForm(id=0){
@@ -272,9 +272,6 @@ return '<button class="volume" onclick="openBook(this,'+id+')"><span class="slot
 function home(){
 return '<div class="row between"><h1>Курсы</h1>'+btn('Загрузить курс','pickCourse()','','book')+'</div><div class="library">'+courses().map(volume).join('')+'</div>'
 }
-function personalBooks(){
-return '<div class="row between"><h2>Мои словари</h2>'+btn('Создать книгу','folderForm()','primary','plus')+'</div><div class="library">'+visibleBooks().filter(f=>!f.course).map(volume).join('')+'<button class="volume" onclick="folderForm()"><span class="slot"><span class="blankbook">'+ic('plus')+'Новая коллекция</span></span></button></div>'
-}
 function draw(){applyAppearance()
 $('.logo').onclick=()=>go(2)
 const active=tab===6?5:tab<2?4:tab===3?2:tab
@@ -282,7 +279,7 @@ $('nav').innerHTML=[[2,'Курсы','book'],[4,'Словари','cards'],[5,'П�
 $('.tools').innerHTML=icon(d.night?'sun':'moon',d.night?'Дневной режим':'Ночной режим','d.night=!d.night;save();draw()')+icon('settings','Шрифты и размер','settings()')+btn('Добавить','add()','primary','plus')
 if(available) $('.tools [aria-label="Шрифты и размер"]')?.classList.add('updateDot')
 if(tab===4||tab===5){main.innerHTML=sectionList(tab);return}
-if(tab===6){main.innerHTML='<div class="guide folio">'+buildView()+'</div>';return}
+if(tab===6){main.innerHTML='<div class="guide card sentenceCard"><div class="sentencePage">'+buildView()+'</div></div>';return}
 if(tab===2){main.innerHTML=home()+'<input hidden type="file" id="courseInput" accept=".json,application/json" onchange="loadCourse(this)">';return}
 if(tab===3){main.innerHTML=folder()?.guide?renderGuide():contents();return}
 main.innerHTML=(tab===0?btn('К словарю','go(1)','crumb','cards'):btn('Словари','go(4)','crumb','cards'))+'<div class="row between"><h1>'+['Тренировка','Словарь'][tab]+'</h1>'+btn((lesson?'Урок '+lesson:nameOf(d.src))+ic('down'),'sources()','source','book')+'</div>'
