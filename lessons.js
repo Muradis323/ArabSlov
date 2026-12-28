@@ -239,7 +239,7 @@ function sectionList(t){
   const caption=!f.course&&!total?'Добавить слова':total?(practiceMode?'Собрано фраз':'Усвоено слов')+' · '+count+' из '+total:practiceMode&&!f.guide&&!f.sentences?.some(a=>a.length)?'В курсе нет предложений':'Откроется после прохождения урока'
   return `<button class="sectionBook" onclick="openSection(${f.id},${t})"><span class="miniBook ${f.guide?'photo':''}" style="background-color:${f.tone}"></span><span><strong>${title}</strong>${f.guide?'<small>Первый год обучения</small>':''}<small>${caption}</small>${total?'<progress max="'+total+'" value="'+count+'"></progress>':''}</span>${ic('down')}</button>`
  }).join('')
- return '<h1>'+(practiceMode?'Практика':'Словари')+'</h1><p class="muted">'+(practiceMode?'Собирай предложения из пройденных уроков. Среди вариантов есть лишние слова.':'Здесь собраны слова из всех пройденных уроков каждого курса.')+'</p><div class="sectionList">'+rows+'</div>'+(practiceMode?'':btn('Создать словарь','folderForm()','newDict','plus'))
+ return '<h1>'+(practiceMode?'Практика':'Словари')+'</h1><p class="muted">'+(practiceMode?'Собирай предложения из пройденных уроков. Среди вариантов есть лишние слова.':'Здесь собраны слова из всех пройденных уроков каждого курса.')+'</p><div class="sectionList">'+rows+'</div>'+(practiceMode?'':btn('Создать словарь','folderForm()','newDict','plus')+brainButton(true))
 }
 function parts(s){return s.replace(/[؟،.!?؛]/g,'').replace(/\s+—\s+/g,' ').trim().split(/\s+/).filter(Boolean)}
 const families=[
@@ -263,7 +263,7 @@ function decoys(words){
  }
  if(extra.length<limit){
   const bases=words.map(clean)
-  const more=shuffle([...new Set([...pool().flatMap(w=>parts(w.a)),...families[0],...families[1]])])
+  const more=shuffle([...new Set([...trainingWords().flatMap(w=>parts(w.a)),...families[0],...families[1]])])
    .filter(s=>!/[،ـ]/.test(s)&&!bases.includes(clean(s)))
    .map(s=>{const a=clean(s);return {s,rank:Math.max(...bases.map(b=>
     (a.slice(0,3)===b.slice(0,3)?5:0)+(a.at(-1)===b.at(-1)?2:0)+(a[0]===b[0]?2:0)-Math.abs(a.length-b.length)))}})
