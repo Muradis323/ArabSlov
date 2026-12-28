@@ -124,4 +124,4 @@ function buildView(){
  <div role="status">${ok?'Верно!':verdict?'Порядок неверный. Попробуй ещё раз.':'Нажми на слово, чтобы добавить или убрать его.'}</div>
  ${ok?btn(position+1===round.length?'Завершить':'Дальше','position++;newLine()','primary'):btn('Сначала','chosen=[];verdict="";draw()')+'<details><summary>Подсказка</summary><span lang="ar">'+item.a+'</span></details>'}</section>`
 }
-function renderGuide(){return '<div class="guide">'+(view==='index'?courseIndex():view==='build'?buildView():studyView())+'</div>'}
+function renderGuide(){return '<div class="guide'+(view==='index'?'':' folio')+'">'+(view==='index'?courseIndex():view==='build'?buildView():studyView())+'</div>'}
