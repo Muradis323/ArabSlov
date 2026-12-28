@@ -34,7 +34,7 @@ for(let i=0;i<2;i++){
 }
 for(const [i,[title,page,tip,lines]] of textbook.extra.entries()){
  const n=i+6
- units.push({n,title:'الدَّرْسُ '+title,page,tip,words:textbook.lessons[n-1],lines})
+ units.push({n,title:n>60?'ـ '+title+' ـ':'الدَّرْسُ '+title,page,tip,words:textbook.lessons[n-1],lines})
 }
 const guideName='Первый год обучения'
 const guide=()=>d.folders.find(f=>f.guide)
@@ -47,7 +47,8 @@ function prepareGuide(){
  d.solved??=[]
 }
 const passed=n=>d.passed.includes(n)
-const guideWords=n=>d.own.filter(w=>w.p===guide().id&&(!n||units[n-1].words.some(([a])=>w.a===a)))
+const sameCard=(w,a,r)=>w.a.normalize()===a.normalize()&&(w.r===r||w.r.split(',')[0]===r.split(',')[0])
+const guideWords=n=>d.own.filter(w=>w.p===guide().id&&(!n||units[n-1].words.some(([a,r])=>sameCard(w,a,r))))
 const pairsFor=(n,f=folder())=>unlocked(f).filter(u=>!n||u.n===n).flatMap(u=>u.lines.map(([r,a],i)=>({r,a,id:u.n+'-'+i,n:u.n})))
 let view='index',unit,stage,quiz,round,bank,chosen,verdict,filterUnit=0,position=0
 function guidePage(next){
@@ -124,7 +125,7 @@ function completeCheck(){
   if(!f.finished.includes(unit.n))f.finished.push(unit.n)
   save();showContents();note('Урок пройден');return
  }
- for(const [a,r] of unit.words)if(!d.own.some(w=>w.p===f.id&&w.a===a))d.own.push({id:makeId(),p:f.id,lesson:unit.n,a,r})
+ for(const [a,r] of unit.words)if(!d.own.some(w=>w.p===f.id&&sameCard(w,a,r)))d.own.push({id:makeId(),p:f.id,lesson:unit.n,a,r})
  if(!passed(unit.n))d.passed.push(unit.n)
  save();guidePage('complete')
 }
