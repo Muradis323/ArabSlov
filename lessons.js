@@ -38,6 +38,32 @@ for(const [i,[title,page,tip,lines]] of textbook.extra.entries()){
 }
 const guideName='Первый год обучения'
 const guide=()=>d.folders.find(f=>f.guide)
+// Repair only matching textbook cards from releases before 16.
+function repairGuideCards(){
+ const p=guide().id
+ const changes=[[24,"هِرٌّ، هِرَرَةٌ","Кот, кошка",0,2],[24,"فَأْرٌ، فِئْرَانٌ","Мышь, мыши",2,2],[24,"فَتًى، فِتْيَانٌ","Юноша, юноши",4,2],[24,"فَتَاةٌ، فَتَيَاتٌ","Девушка, девушки",6,2],[24,"شَابٌّ، شُبَّانٌ","Молодой, молодые",8,2],[24,"أُسْتَاذٌ، أَسَاتِيذُ","Профессор, профессора",10,2],[24,"عَجُوزٌ، عَجَائِزُ","Старуха, старухи",19,2],[55,"كُلُّ عَامٍ وَ أَنْتُمْ بِخَيْرٍ","Сновым годом!",12,1],[55,"وَ أَنْتُمْ بِالْخَيْرِ وَ السَّعَادَةِ","Ивам добра и счастья",13,1],[58,"إِكْرَامًا لَهُ","Взнак уважения к нему",17,1],[64,"لَسْتُ بِحَاجَةٍ إِلَى","Яне нуждаюсь",9,1],[65,"رُتْبَةٌ رُتَبٌ","Звание",15,2],[65,"خِلَالَ شَهْرٍ","Втечение месяца",27,1],[68,"مُنْذُ أَنْ","Стех пор как",30,1],[69,"وَأَنْتَ بِخَيْرٍ","Итебе всего доброго",20,1],[70,"بِكُلِّ ارْتِيَاحٍ","Судовольствием",15,1],[71,"عَلَى أَمَلِ اللِّقَاءِ","Внадежде на встречу",26,1],[71,"وَعَلَيْكُمُ السَّلَامُ وَرَحْمَةُ اللَّهِ","Ивам мир и милость Аллаха",31,1],[72,"فِيمَا بَعْدُ","Вдальнейшем",10,1],[72,"مَا سِرُّ ذَٰلِكَ","Вчём причина этого?",31,1],[72,"مَاذَا فِي الْأَمْرِ","Вчём дело?",34,1],[74,"فِي آخِرِ الْأَمْرِ","Вконце концов",23,1],[76,"أَرْجُوكَ","Япрошу тебя",38,1],[79,"بِمَا فِي ذَٰلِكَ","Втом числе",11,1],[80,"فِي عَصْرِنَا هَٰذَا","Внаш век",19,1]]
+ const byPair=new Map(changes.map(([n,a,r,index,count])=>[a+'|'+r,[n,index,count]]))
+ const cards=d.own.filter(w=>w.p===p)
+ for(const w of cards){
+  const change=byPair.get(w.a+'|'+w.r)
+  if(!change)continue
+  const [n,index,count]=change,words=units[n-1].words
+  ;[w.a,w.r]=words[index]
+  if(count===1)continue
+  const [a,r]=words[index+1]
+  if(d.own.some(v=>v.p===p&&sameCard(v,a,r)))continue
+  const copy={...w,id:makeId(),a,r}
+  if(d.scores[w.id])d.scores[copy.id]={...d.scores[w.id]}
+  d.own.splice(d.own.indexOf(w)+1,0,copy)
+ }
+ // Preserve the remaining questions and sentence progress of unfinished lessons.
+ for(const [n,map] of Object.entries({"24":[[0,1],[2,3],[4,5],[6,7],[8,9],[10,11],[12],[13],[14],[15],[16],[17],[18],[19,20],[21],[22],[23]],"65":[[0],[1],[2],[3],[4],[5],[6],[7],[8],[9],[10],[11],[12],[13],[14],[15,16],[17],[18],[19],[20],[21],[22],[23],[24],[25],[26],[27],[28],[29],[30],[31],[32],[33],[34],[35],[36]]})){
+  const check=d.checks?.[p+':'+n],u=units[n-1]
+  if(check?.size!==map.length+':'+u.lines.length||!Array.isArray(check.words))continue
+  check.words=check.words.flatMap(i=>map[i])
+  check.size=u.words.length+':'+u.lines.length
+ }
+}
 function prepareGuide(){
  if(!guide())d.folders.unshift({id:--d.serial,title:guideName,course:true,guide:true,tone:'#57313a'})
  for(const f of d.folders)if(f.course&&!f.guide&&!f.finished&&f.title!==textbook.title){
@@ -45,6 +71,7 @@ function prepareGuide(){
  }
  d.passed??=[]
  d.solved??=[]
+ repairGuideCards()
 }
 const passed=n=>d.passed.includes(n)
 const sameCard=(w,a,r)=>w.a.normalize()===a.normalize()&&(w.r===r||w.r.split(',')[0]===r.split(',')[0])

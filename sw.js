@@ -1,6 +1,6 @@
 const root = new URL(self.registration.scope)
 const prefix = 'arabus:' + root.pathname + ':'
-const version = prefix + '15'
+const version = prefix + '16'
 const files = ['index.html','course.js','lessons.js','cover.webp','app.js','books.css','desert.svg','wood.svg','icon192.png','icon512.png','manifest.webmanifest','offline.html','fonts/SansArabic.woff','fonts/NaskhArabic.woff','fonts/KufiArabic.woff','fonts/Sans.woff','fonts/SansMono.woff','fonts/Serif.woff']
 const urlFor = file => new URL(file, root).href
 self.addEventListener('install', event => event.waitUntil((async () => {
