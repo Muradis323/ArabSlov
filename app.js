@@ -415,7 +415,8 @@ try{
 }catch{created.forEach(dropClip);alert('Не удалось записать копию. Данные не изменены.');return}
 d.own.forEach(w=>dropClip(w.voice));d=state;prepareGuide();initReviews();save();lesson=0;dlg.close();go(2);note('Копия восстановлена')
 }
-const release='21'
+const release='22'
+const cardDelay=known=>known?775:1825
 const hosted=/^https?:$/.test(location.protocol)
 let registration,available=false,busy=false,updateText='',offlineInfo='Данные хранятся на устройстве'
 function paintUpdate(){
@@ -783,7 +784,7 @@ result=ok;show=true;practice()
 if(mode)return
 const card=$('#practice .card')
 if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
-const half=ok?85:235
+const half=ok?85:117.5
 front.inert=true
 front.style.cssText='position:absolute;inset:0 0 auto;z-index:1;pointer-events:none'
 card.parentElement.style.position='relative'
@@ -791,7 +792,7 @@ card.after(front);glow(ok,rect,card)
 front.animate([{transform:'perspective(1100px) rotateY(0)'},{transform:'perspective(1100px) rotateY(-90deg)'}],{duration:half,easing:'ease-in',fill:'forwards'}).onfinish=()=>front.remove()
 card.animate([{transform:'perspective(1100px) rotateY(90deg)'},{transform:'perspective(1100px) rotateY(0deg)'}],{duration:half,delay:half,fill:'backwards',easing:'ease-out'})
 }
-advance=setTimeout(()=>{if(document.hidden||dlg.open){advance=setTimeout(resumeCard,300);return}resumeCard()},ok?775:3650)
+advance=setTimeout(()=>{if(document.hidden||dlg.open){advance=setTimeout(resumeCard,300);return}resumeCard()},cardDelay(ok))
 }
 function resumeCard(){
 if(document.hidden||dlg.open){advance=setTimeout(resumeCard,300);return}
@@ -823,7 +824,7 @@ if(result===null){
 act=btn('Не узнал','grade(false)','bad rate','miss')+btn('Знаю','grade(true)','ok rate','check')
 body+=btn(show?'Вернуться к слову':'Показать перевод','event.stopPropagation();turnFace()','reveal','eye')
 }else{
-act='<div role="status" class="feedback '+(result?'ok':'bad')+'" style="--delay:'+(result?775:3650)+'ms">'+(result?(manual?'Знаю':'Повтор через '+(cur.learned?'2 месяца':levels[level(cur)])):'В конце соберём по буквам')+'</div>'
+act='<div role="status" class="feedback '+(result?'ok':'bad')+'" style="--delay:'+cardDelay(result)+'ms">'+(result?(manual?'Знаю':'Повтор через '+(cur.learned?'2 месяца':levels[level(cur)])):'В конце соберём по буквам')+'</div>'
 }
 }
 else if(result!==null){body='<span class="pill '+(result?'ok':'bad')+'">'+(result?'Верно!':'Правильный ответ')+'</span>'+ar+ru;act=btn('Дальше','next()','primary')}
