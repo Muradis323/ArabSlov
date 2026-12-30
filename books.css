@@ -246,3 +246,16 @@ dialog::backdrop{background:#13231870}
 .verbGrid button[lang]{font-size:clamp(23px,calc(var(--as)*.44),34px);padding:5px 2px;overflow-wrap:anywhere;line-height:1.55}
 .verbGrid button:disabled{opacity:.63}
 .verbGrid button:is(.ok,.bad):disabled{opacity:1}
+
+.wordSwipe{--reveal:min(244px,100%)}
+.wordActions .editWord{flex:1;background:var(--wash);color:var(--hot)}
+.wordActions button{font-size:14px;padding:5px 3px}
+.wordFace .icon[aria-label="Прослушать запись"]{padding:5px;min-height:44px;color:var(--hot)}
+.knownRow .row button{width:auto;padding:5px}
+.editLabel,.voicePanel{display:grid;gap:8px;min-width:0}
+.editLabel input{width:100%;font-size:18px}
+#editAr{font-size:30px;font-family:var(--af);line-height:1.55}
+.voicePanel{padding:13px;border:1px solid var(--line);border-radius:13px;background:var(--card)}
+.voicePanel audio{width:100%;min-width:0;max-height:54px}
+.voicePanel button{min-height:44px}
+.voicePanel small:empty{display:none}

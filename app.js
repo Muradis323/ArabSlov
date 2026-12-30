@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), main=$('main'),dlg=$('dialog')
-const paths={miss:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9l6 6m0-6-6 6',
+const paths={sound:'M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8 M19 5q7 7 0 14',miss:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9l6 6m0-6-6 6',
 cards:'M6 5H3v16h14v-2 M8 3h13v13H8Z',
 book:'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15',
 folder:'M2 7V4h7l3 3h10v13H2Z M2 10h20',
@@ -83,7 +83,7 @@ const old=d.folders.find(x=>x.course&&x.title===book.title)
 const p=old?.id??(d.serial-1)
 const f={id:p,title:book.title,course:true,finished:old?.finished||[],solved:old?.solved||[],sentences:readLines(book.sentences??old?.sentences),tone:old?.tone||'#213e38',partial:Array.isArray(book.partial)?book.partial.filter(Number.isInteger):[]}
 const own=[...d.own]
-const seen=new Set(own.filter(w=>w.p===p).map(w=>[w.lesson,w.a,w.r].join('|')))
+const seen=new Set(own.filter(w=>w.p===p).map(w=>[w.lesson,...(w.original||[w.a,w.r])].join('|')))
 for(const [index,list] of book.lessons.entries()){
  if(!Array.isArray(list))throw Error()
  for(const pair of list){
@@ -122,24 +122,215 @@ const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.r
 function note(t){clearTimeout(timer);$('#msg').textContent=t;timer=setTimeout(()=>$('#msg').textContent='',3200)}
 function save(){if(!storageOK)return;try{localStorage.setItem('arabus1',JSON.stringify(d))}catch{alert('Не удалось сохранить данные. Проверьте свободное место и разрешения браузера.')}}
 function applyAppearance(){document.body.classList.toggle('dark',d.night);for(let k of ['as','rs','af','rf'])document.body.style.setProperty('--'+k,k.endsWith('s')?d[k]+'px':fontLists[k[0]][d[k]][1])}
-function go(t){if(t===2||t>=4)lesson=0;cancelTurn();cardQueue=null;spelling=[];mode=0;window.scrollTo(0,0);tab=t;query='';manual=false;cur=null;draw()}
+function go(t){stopClip();if(t===2||t>=4)lesson=0;cancelTurn();cardQueue=null;spelling=[];mode=0;window.scrollTo(0,0);tab=t;query='';manual=false;cur=null;draw()}
 function source(p,t=tab){view="index";lesson=0;d.src=p;if(folder()?.course&&t===1&&tab===2)t=3;save();dlg.close();go(t)}
 function modal(t,s){dlg.innerHTML='<div class="stack"><div class="row between"><h2>'+t+'</h2>'+icon('x','Закрыть','dlg.close()')+'</div>'+s+'</div>';dlg.showModal()}
 const visibleBooks=()=>d.folders.filter(f=>!(f.course&&f.title===textbook.title)&&(f.id!==-1||d.own.some(w=>w.p===-1)))
 function sources(){modal('Набор слов',visibleBooks().map(f=>f.id).map(p=>btn(nameOf(p)+' · '+pool(p).length,'source('+p+')',p===d.src?'on':'','book')).join(''))}
-function backup(){
+// Keep audio outside localStorage so it doesn't consume the progress quota.
+let voiceDB,editor,playing
+function voiceStore(){
+ if(!voiceDB)voiceDB=new Promise((resolve,reject)=>{
+  const req=indexedDB.open('gharab-voice',1)
+  req.onupgradeneeded=()=>req.result.createObjectStore('clips')
+  req.onsuccess=()=>resolve(req.result)
+  req.onerror=()=>reject(req.error)
+ }).catch(e=>{voiceDB=null;throw e})
+ return voiceDB
+}
+async function clipOp(op,key,data){
+ const db=await voiceStore()
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('clips',op==='get'?'readonly':'readwrite')
+  const store=tx.objectStore('clips')
+  const req=op==='put'?store.put(data,key):store[op](key)
+  tx.oncomplete=()=>resolve(req.result)
+  tx.onabort=()=>reject(tx.error)
+ })
+}
+function dropClip(key){if(key)clipOp('delete',key).catch(()=>{})}
+function validClip(data){
+ return typeof data==='string'&&data.length<8000000&&/^data:audio\/(mp4|webm|ogg|aac|wav);base64,[A-Za-z0-9+/]+={0,2}$/i.test(data)
+}
+async function readClip(key){
+ const data=await clipOp('get',key)
+ if(!validClip(data))throw Error('Missing audio')
+ return data
+}
+function voiceButton(w){
+ return w.voice?icon('sound','Прослушать запись',"playClip('"+w.id+"')"):''
+}
+function stopClip(){
+ if(playing){playing.pause();playing.remove?.()}
+ playing=null
+}
+async function playClip(id){
+ const w=d.own.find(x=>x.id===id)
+ if(!w?.voice)return
+ stopClip()
+ const audio=playing=new Audio()
+ try{
+  const data=await readClip(w.voice)
+  if(playing!==audio)return
+  audio.src=data
+  await audio.play()
+ }catch(err){
+  if(playing!==audio)return
+  if(err.name==='NotAllowedError'&&audio.src){
+   const old=$('#manualVoice')
+   if(old)old.remove()
+   audio.id='manualVoice';audio.controls=true;audio.style.width='100%'
+   if(dlg.open)dlg.prepend(audio)
+   else{modal('Произношение',esc(w.r));dlg.firstElementChild.append(audio)}
+  }else note('Не удалось воспроизвести запись. Открой карточку для редактирования.')
+ }
+}
+function releaseMic(e){
+ clearTimeout(e.timer)
+ if(e.rec?.state==='recording')e.rec.stop()
+ e.stream?.getTracks().forEach(t=>t.stop())
+ e.stream=null
+}
+function closeEditor(){
+ const e=editor
+ if(!e)return
+ editor=null
+ releaseMic(e)
+ e.player.pause();e.player.removeAttribute('src');e.player.load()
+}
+dlg.addEventListener('close',()=>{if(!dlg.open){closeEditor();stopClip()}})
+window.addEventListener('pagehide',()=>{stopClip();if(editor){closeEditor();dlg.close()}})
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden&&editor?.rec?.state==='recording')stopRecording()
+})
+function paintVoice(e,message=''){
+ if(editor!==e)return
+ const busy=e.busy
+ $('#voiceStatus').textContent=message
+ $('#recordVoice').textContent=e.recording?'Остановить':e.has?'Записать заново':'Записать голос'
+ $('#recordVoice').disabled=busy&&!e.recording
+ $('#recordVoice').classList.toggle('bad',!!e.recording)
+ $('#clearVoice').hidden=!e.has||busy
+ $('#saveEdit').disabled=busy
+ e.player.hidden=!e.player.src||busy
+}
+async function editWord(id){
+ const w=d.own.find(x=>x.id===id)
+ if(!w)return
+ stopClip()
+ modal('Изменить карточку',`<label class="editLabel">Русский<input id="editRu" value="${esc(w.r)}" lang="ru"></label>
+ <label class="editLabel">Арабский<input id="editAr" dir="rtl" lang="ar" value="${esc(w.a)}"></label>
+ <div class="voicePanel"><b>Моё произношение</b>
+ <audio id="editPlayer" controls hidden preload="metadata"></audio>
+ <button id="recordVoice" onclick="toggleRecord()">Записать голос</button>
+ <button id="clearVoice" class="bad" onclick="clearVoice()" hidden>Стереть запись</button>
+ <small id="voiceStatus" role="status"></small></div>
+ <button id="saveEdit" class="primary" onclick="saveEdit()">Сохранить</button>
+ <button onclick="dlg.close()">Отмена</button>`)
+ dlg.scrollTop=0
+ const e=editor={w,player:$('#editPlayer'),has:!!w.voice,busy:!!w.voice}
+ paintVoice(e,w.voice?'Загрузка…':'До 30 секунд. Запись хранится на этом устройстве.')
+ if(w.voice){
+  try{
+   const data=await readClip(w.voice)
+   if(editor!==e)return
+   e.player.src=data;e.busy=false;paintVoice(e)
+  }catch{e.busy=false;paintVoice(e,'Запись недоступна. Можно записать заново.')}
+ }
+}
+function clearVoice(){
+ const e=editor
+ if(!e||e.busy)return
+ e.player.pause();e.player.removeAttribute('src');e.player.load()
+ e.has=false;e.data=null;paintVoice(e,'Запись удалится после сохранения.')
+}
+function stopRecording(){
+ const e=editor
+ if(!e?.recording)return
+ e.recording=false;paintVoice(e,'Обработка записи…')
+ clearTimeout(e.timer)
+ if(e.rec.state==='recording')e.rec.stop()
+}
+async function toggleRecord(){
+ const e=editor
+ if(!e)return
+ if(e.recording)return stopRecording()
+ if(e.busy)return
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return paintVoice(e,'Запись недоступна. Открой приложение по ссылке HTTPS в Safari или Chrome.')
+ e.player.pause();e.busy=true
+ paintVoice(e,'Разреши доступ к микрофону.')
+ const fail=msg=>{e.busy=e.recording=false;releaseMic(e);paintVoice(e,msg)}
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true})
+  if(e!==editor||!dlg.open||document.hidden){stream.getTracks().forEach(t=>t.stop());if(editor===e)fail('Запись отменена.');return}
+  e.stream=stream
+  const type=['audio/mp4','audio/webm;codecs=opus','audio/ogg;codecs=opus'].find(t=>MediaRecorder.isTypeSupported?.(t))
+  const rec=e.rec=new MediaRecorder(stream,type?{mimeType:type}:{})
+  const chunks=[]
+  rec.ondataavailable=ev=>{if(ev.data.size)chunks.push(ev.data)}
+  rec.onerror=()=>{rec.onstop=null;fail('Не удалось записать звук. Попробуй ещё раз.')}
+  rec.onstop=()=>{
+   if(editor!==e)return
+   e.recording=false;releaseMic(e)
+   if(!chunks.length)return fail('Запись пустая. Попробуй ещё раз.')
+   const mime=(rec.mimeType||chunks[0].type).split(';')[0]
+   const reader=new FileReader()
+   reader.onload=()=>{
+    if(editor!==e)return
+    if(!validClip(reader.result))return fail('Не удалось сохранить звук в этом формате.')
+    e.data=reader.result;e.has=true;e.busy=false;e.player.src=e.data
+    paintVoice(e,'Прослушай запись и нажми «Сохранить».')
+   }
+   reader.onerror=()=>fail('Не удалось прочитать запись.')
+   reader.readAsDataURL(new Blob(chunks,{type:mime}))
+  }
+  rec.start();e.recording=true
+  e.timer=setTimeout(stopRecording,30000)
+  paintVoice(e,'Идёт запись… До 30 секунд.')
+ }catch(err){fail(err.name==='NotAllowedError'?'Разреши доступ к микрофону в настройках браузера.':'Микрофон недоступен. Проверь разрешения и попробуй снова.')}
+}
+async function saveEdit(){
+ const e=editor
+ if(!e||e.busy)return
+ const w=e.w,r=capital($('#editRu').value.trim()),a=$('#editAr').value.trim()
+ if(!r||!plain(a))return paintVoice(e,'Заполни оба поля. В арабском слове нужны арабские буквы.')
+ if(d.own.some(v=>v!==w&&v.p===w.p&&v.a.normalize()===a.normalize()&&v.r===r))return paintVoice(e,'Такая карточка уже есть в словаре.')
+ e.busy=true;paintVoice(e,'Сохранение…')
+ const updated={...w,a,r},key=e.data?makeId():null
+ if(w.lesson&&!w.original&&(w.r!==r||w.a!==a))updated.original=[w.a,w.r]
+ try{
+  if(key){await clipOp('put',key,e.data);updated.voice=key}
+  if(!e.has)delete updated.voice
+  if(editor!==e||!dlg.open||!storageOK||!d.own.includes(w))throw Error()
+  const own=d.own.map(v=>v===w?updated:v)
+  localStorage.setItem('arabus1',JSON.stringify({...d,own}))
+  d.own=own
+ }catch{
+  dropClip(key);e.busy=false
+  return paintVoice(e,'Не удалось сохранить. Проверь свободное место на устройстве.')
+ }
+ if(w.voice!==updated.voice)dropClip(w.voice)
+ closeEditor();dlg.close();draw();note('Карточка сохранена')
+}
+
+async function backup(){
+const state=JSON.parse(JSON.stringify(d)),voices={}
+try{
+ for(const w of state.own)if(w.voice)voices[w.id]=await readClip(w.voice)
+}catch{alert('Не удалось прочитать запись. Копия не создана.');return}
 const link=document.createElement('a')
-const url=URL.createObjectURL(new Blob([JSON.stringify({arabus:1,state:d})],{type:'application/json'}))
+const url=URL.createObjectURL(new Blob([JSON.stringify({arabus:1,state,voices})],{type:'application/json'}))
 link.href=url;link.download='Гъараб-'+new Date().toISOString().slice(0,10)+'.json'
 document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
 async function restoreFile(input){
 const file=input.files[0];if(!file)return
 input.value=''
-let state
+let state,voices
 try{
 const raw=JSON.parse(await file.text()),v=raw.state
 if(raw.arabus!==1||!Array.isArray(v.folders)||!Array.isArray(v.own)||!v.scores)throw Error()
+voices=raw.voices||{}
 const ids=new Set(),books=new Set(),scores={}
 const folders=v.folders.map(f=>{
 if(!Number.isSafeInteger(f.id)||f.id>=0||books.has(f.id)||typeof f.title!=='string'||!f.title.trim()||!tones.includes(f.tone)&&f.tone!=='#213e38')throw Error()
@@ -154,16 +345,24 @@ if(sc){
 if(!Number.isInteger(sc.n)||sc.n<0||sc.n>9||!Number.isFinite(sc.at)||sc.at<0||sc.at>8640000000000000)throw Error()
 scores[w.id]={n:sc.n,at:sc.at}
 }
-return {id:w.id,p:w.p,...(w.learned===true?{learned:true,reviewAt:Number.isFinite(w.reviewAt)&&w.reviewAt>=0&&w.reviewAt<=8640000000000000?w.reviewAt:monthsAhead(2)}:{}),...(w.spell===true?{spell:true}:{}),r:capital(w.r),a:w.a,lesson:Number.isInteger(w.lesson)?w.lesson:undefined}
+if(voices[w.id]!==undefined&&!validClip(voices[w.id]))throw Error()
+const original=Array.isArray(w.original)&&w.original.length===2&&w.original.every(x=>typeof x==='string')?{original:w.original}:{}
+return {id:w.id,p:w.p,...original,...(w.learned===true?{learned:true,reviewAt:Number.isFinite(w.reviewAt)&&w.reviewAt>=0&&w.reviewAt<=8640000000000000?w.reviewAt:monthsAhead(2)}:{}),...(w.spell===true?{spell:true}:{}),r:capital(w.r),a:w.a,lesson:Number.isInteger(w.lesson)?w.lesson:undefined}
 })
 const range=(n,min,max,alt)=>Number.isInteger(n)&&n>=min&&n<=max?n:alt
 state={verbSolved:Array.isArray(v.verbSolved)?v.verbSolved.filter(x=>typeof x==='string'&&/^\d+-\d+$/.test(x)):[],checks:v.checks&&typeof v.checks==='object'&&!Array.isArray(v.checks)?v.checks:{},passed:units.filter(u=>Array.isArray(v.passed)&&v.passed.includes(u.n)).map(u=>u.n),solved:Array.isArray(v.solved)?v.solved.filter(s=>typeof s==='string'&&/^\d+-\d+$/.test(s)):[],own,folders,scores,src:-1,serial:folders.reduce((n,f)=>Math.min(n,f.id),-1),night:!!v.night,rev:!!v.rev,af:range(v.af,0,6,2),rf:range(v.rf,0,6,0),as:range(v.as,34,96,64),rs:range(v.rs,20,48,30)}
 }catch{alert('Файл не распознан. Выбери копию JSON из Гъараба.');return}
 if(!confirm('Заменить текущие книги и прогресс данными из копии? Книг — '+state.folders.length+', карточек — '+state.own.length+'.'))return
-try{localStorage.setItem('arabus1',JSON.stringify(state))}catch{alert('Не удалось записать копию. Данные не изменены.');return}
-d=state;prepareGuide();initReviews();save();lesson=0;dlg.close();go(2);note('Копия восстановлена')
+const created=[]
+try{
+ for(const w of state.own)if(voices[w.id]){
+  w.voice=makeId();await clipOp('put',w.voice,voices[w.id]);created.push(w.voice)
+ }
+ localStorage.setItem('arabus1',JSON.stringify(state))
+}catch{created.forEach(dropClip);alert('Не удалось записать копию. Данные не изменены.');return}
+d.own.forEach(w=>dropClip(w.voice));d=state;prepareGuide();initReviews();save();lesson=0;dlg.close();go(2);note('Копия восстановлена')
 }
-const release='18'
+const release='19'
 const hosted=/^https?:$/.test(location.protocol)
 let registration,available=false,busy=false,updateText='',offlineInfo='Данные хранятся на устройстве'
 function paintUpdate(){
@@ -183,7 +382,7 @@ function settings(){
  modal('Настройки',updates+controls('a','Арабский',34,96)+controls('r','Русский',20,48)+btn('Готово','dlg.close()','primary')+
  '<details><summary>Резервная копия и перенос</summary><div class="stack">'+
  btn('Сохранить копию','backup()')+btn('Загрузить копию','chooseBackup()')+
- '<input hidden type="file" id="restore" accept=".json,application/json" onchange="restoreFile(this)"><small>Копия включает все книги, карточки, даты повторений и настройки.</small>'+
+ '<input hidden type="file" id="restore" accept=".json,application/json" onchange="restoreFile(this)"><small>Копия включает все книги, карточки, голосовые записи, даты повторений и настройки.</small>'+
  (hosted?'<a href="./offline.html" download="Гъараб.html" style="color:var(--hot)">Скачать офлайн-файл</a>':'')+'</div></details>')
  dlg.scrollTop=0
  for(const el of dlg.querySelectorAll('[data-key]')){
@@ -234,7 +433,7 @@ try{localStorage.setItem('arabus1',JSON.stringify(d))}catch{d.own=prev;$('#error
 source(target,1);note('Добавлено карточек — '+out.length)
 }
 function remove(id){let w=d.own.find(w=>w.id===id);modal('Удалить карточку?','<center><div class="ar">'+esc(w.a)+'</div>'+esc(w.r)+'</center><small>Прогресс по этому слову тоже удалится.</small>'+btn('Удалить','erase(\''+id+'\')','primary')+btn('Отмена','dlg.close()'))}
-function erase(id){d.own=d.own.filter(w=>w.id!==id);delete d.scores[id];save();dlg.close();if(d.src===-1&&!pool().length)go(4);else draw()}
+function erase(id){const clip=d.own.find(w=>w.id===id)?.voice;d.own=d.own.filter(w=>w.id!==id);delete d.scores[id];save();dropClip(clip);dlg.close();if(d.src===-1&&!pool().length)go(4);else draw()}
 function learnedWords(all=false){
  if(!all)return pool().filter(w=>w.learned)
  const ids=new Set(visibleBooks().map(f=>f.id))
@@ -254,7 +453,7 @@ const matchesWord=(w,q)=>clean(w.a+' '+w.r).toLowerCase().includes(clean(q).toLo
 function renderLearned(all){
  const words=learnedWords(all),q=$('#learnedQuery').value
  const list=words.filter(w=>matchesWord(w,q))
- $('#learnedRows').innerHTML=list.map(w=>`<div class="knownRow"><div class="row item"><div><div class="ru">${esc(w.r)}</div><small>${all?nameOf(w.p):''}${w.lesson?(all?' · ':'')+'Урок '+w.lesson:''}</small><small style="display:block">${w.spell?'Собрать по буквам':readyWord(w)?'Пора повторить':'Повтор '+new Date(w.reviewAt).toLocaleDateString('ru-RU')}</small></div><div lang="ar">${esc(w.a)}</div></div><button onclick="restoreWord('${w.id}',${all})">Вернуть в тренировку</button></div>`).join('')||(words.length?'Ничего не найдено':'Здесь появятся слова, которые ты отметишь как изученные.')
+ $('#learnedRows').innerHTML=list.map(w=>`<div class="knownRow"><div class="row item"><div><div class="ru">${esc(w.r)}</div><small>${all?nameOf(w.p):''}${w.lesson?(all?' · ':'')+'Урок '+w.lesson:''}</small><small style="display:block">${w.spell?'Собрать по буквам':readyWord(w)?'Пора повторить':'Повтор '+new Date(w.reviewAt).toLocaleDateString('ru-RU')}</small></div><div lang="ar">${esc(w.a)}</div>${voiceButton(w)}</div><button onclick="dlg.close();editWord('${w.id}')">Изменить</button><button onclick="restoreWord('${w.id}',${all})">Вернуть в тренировку</button></div>`).join('')||(words.length?'Ничего не найдено':'Здесь появятся слова, которые ты отметишь как изученные.')
 }
 function restoreWord(id,all){
  const w=d.own.find(w=>w.id===id)
@@ -331,7 +530,7 @@ function dictionary(){
   train.hidden=!active.length&&!reviews
   train.textContent=reviews?'Тренироваться · из изученных '+reviews:'Тренироваться'
  }
- root.innerHTML='<small>В тренировке · '+a.length+(a.length?' &nbsp; Смахни влево или нажми •••':'')+'</small>'+a.map(w=>`<div class="wordSwipe"><div class="row item wordFace"><div><div class="ru">${esc(w.r)}</div><small>${w.lesson?'Урок '+w.lesson:nameOf(w.p)} · ${levels[level(w)]}</small></div><div lang="ar">${esc(w.a)}</div><button class="icon moreWord" aria-label="Действия со словом ${esc(w.r)}" aria-expanded="false">•••</button></div><div class="wordActions" inert><button class="learnWord" onclick="markLearned('${w.id}')">Изучено</button>${icon('trash','Удалить','remove(\''+w.id+'\')')}</div></div>`).join('')+(a.length?'':active.length?'<p>Ничего не найдено</p>':pool().length?'<p>Все слова отмечены как изученные.</p>':'<p>Слов пока нет</p>')+brainButton()
+ root.innerHTML='<small>В тренировке · '+a.length+(a.length?' &nbsp; Смахни влево или нажми •••':'')+'</small>'+a.map(w=>`<div class="wordSwipe"><div class="row item wordFace"><div><div class="ru">${esc(w.r)}</div><small>${w.lesson?'Урок '+w.lesson:nameOf(w.p)} · ${levels[level(w)]}</small></div><div lang="ar">${esc(w.a)}</div>${voiceButton(w)}<button class="icon moreWord" aria-label="Действия со словом ${esc(w.r)}" aria-expanded="false">•••</button></div><div class="wordActions" inert><button class="editWord" onclick="editWord('${w.id}')">Изменить</button><button class="learnWord" onclick="markLearned('${w.id}')">Изучено</button>${icon('trash','Удалить','remove(\''+w.id+'\')')}</div></div>`).join('')+(a.length?'':active.length?'<p>Ничего не найдено</p>':pool().length?'<p>Все слова отмечены как изученные.</p>':'<p>Слов пока нет</p>')+brainButton()
  bindSwipes(root)
 }
 function folderForm(id=0){
@@ -351,7 +550,7 @@ modal('Удалить коллекцию?','<p>«'+nameOf(id)+'» · Карто�
 }
 function eraseFolder(id){
 if(id>=-1)return
-d.own.filter(w=>w.p===id).forEach(w=>delete d.scores[w.id])
+d.own.filter(w=>w.p===id).forEach(w=>{delete d.scores[w.id];dropClip(w.voice)})
 d.folders=d.folders.filter(f=>f.id!==id);d.own=d.own.filter(w=>w.p!==id);source(-1,4)
 }
 function summary(p){
@@ -432,7 +631,7 @@ dot.animate([{opacity:0,transform:move(dx,dy)},{opacity:.95,offset:.24},{opacity
 }
 setTimeout(()=>layer.remove(),life)
 }
-function grade(ok){
+function grade(ok){stopClip();
 if(!cur||result!==null)return
 if(!ok)spelling.push(cur)
 if(!manual){
@@ -489,6 +688,7 @@ else{
 let ar='<div class="ar" lang="ar">'+esc(cur.a)+'</div>',ru='<div class="ru">'+esc(cur.r)+'</div>'
 if(!mode){
 body=show?(d.rev?ar:ru):(d.rev?ru:ar)
+if(cur.voice&&result===null)body+=btn('Прослушать','event.stopPropagation();playClip(cur.id)','reveal','sound')
 if(result===null){
 act=btn('Не узнал','grade(false)','bad rate','miss')+btn('Знаю','grade(true)','ok rate','check')
 body+=btn(show?'Вернуться к слову':'Показать перевод','event.stopPropagation();turnFace()','reveal','eye')

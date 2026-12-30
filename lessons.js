@@ -46,7 +46,7 @@ function repairGuideCards(){
  const cards=d.own.filter(w=>w.p===p)
  for(const w of cards){
   const change=byPair.get(w.a+'|'+w.r)
-  if(!change)continue
+  if(!change||w.original)continue
   const [n,index,count]=change,words=units[n-1].words
   ;[w.a,w.r]=words[index]
   if(count===1)continue
@@ -74,7 +74,10 @@ function prepareGuide(){
  repairGuideCards()
 }
 const passed=n=>d.passed.includes(n)
-const sameCard=(w,a,r)=>w.a.normalize()===a.normalize()&&(w.r===r||w.r.split(',')[0]===r.split(',')[0])
+const sameCard=(w,a,r)=>{
+ const [x,y]=w.original||[w.a,w.r]
+ return x.normalize()===a.normalize()&&(y===r||y.split(',')[0]===r.split(',')[0])
+}
 const guideWords=n=>d.own.filter(w=>w.p===guide().id&&(!n||units[n-1].words.some(([a,r])=>sameCard(w,a,r))))
 const pairsFor=(n,f=folder())=>unlocked(f).filter(u=>!n||u.n===n).flatMap(u=>u.lines.map(([r,a],i)=>({r,a,id:u.n+'-'+i,n:u.n})))
 let view='index',unit,stage,quiz,round,bank,chosen,verdict,filterUnit=0,position=0
