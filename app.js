@@ -163,7 +163,7 @@ if(!confirm('Заменить текущие книги и прогресс да
 try{localStorage.setItem('arabus1',JSON.stringify(state))}catch{alert('Не удалось записать копию. Данные не изменены.');return}
 d=state;prepareGuide();initReviews();save();lesson=0;dlg.close();go(2);note('Копия восстановлена')
 }
-const release='17'
+const release='18'
 const hosted=/^https?:$/.test(location.protocol)
 let registration,available=false,busy=false,updateText='',offlineInfo='Данные хранятся на устройстве'
 function paintUpdate(){
@@ -469,6 +469,10 @@ if(document.hidden||dlg.open){advance=setTimeout(resumeCard,300);return}
 advance=null;next()
 }
 function pick(i){if(result!==null||picks.includes(i))return;picks.push(i);practice()}
+function turnFace(){
+ if(!cur||mode||result!==null)return
+ show=!show;practice()
+}
 function directionButton(){
  const label=d.rev?'Русский → Арабский':'Арабский → Русский'
  return btn(label,'switchDirection()','direction','flip',label+'. Поменять языки местами')
@@ -484,10 +488,10 @@ if(!cur){body=a.length?'<h2>На сейчас всё!</h2><p>Ближайшее 
 else{
 let ar='<div class="ar" lang="ar">'+esc(cur.a)+'</div>',ru='<div class="ru">'+esc(cur.r)+'</div>'
 if(!mode){
-body=(d.rev?ru:ar)+(show?(d.rev?ar:ru):'')
+body=show?(d.rev?ar:ru):(d.rev?ru:ar)
 if(result===null){
 act=btn('Не узнал','grade(false)','bad rate','miss')+btn('Знаю','grade(true)','ok rate','check')
-if(!show)body+=btn('Показать перевод','show=true;practice()','reveal','eye')
+body+=btn(show?'Вернуться к слову':'Показать перевод','event.stopPropagation();turnFace()','reveal','eye')
 }else{
 act='<div role="status" class="feedback '+(result?'ok':'bad')+'" style="--delay:'+(result?775:3650)+'ms">'+(result?(manual?'Знаю':'Повтор через '+(cur.learned?'2 месяца':levels[level(cur)])):'В конце соберём по буквам')+'</div>'
 }
@@ -495,7 +499,7 @@ act='<div role="status" class="feedback '+(result?'ok':'bad')+'" style="--delay:
 else if(result!==null){body='<span class="pill '+(result?'ok':'bad')+'">'+(result?'Верно!':'Правильный ответ')+'</span>'+ar+ru;act=btn('Дальше','next()','primary')}
 else{let s=picks.map(i=>tiles[i]).join('');body='<small>Собери по буквам без огласовок и пробелов</small>'+ru+'<div class="row" style="width:100%"><div class="answer" style="min-width:0;flex:1;overflow-wrap:anywhere" lang="ar">'+esc(s)+'</div>'+icon('x','Стереть букву','picks.pop();practice()')+'</div><div class="row tiles">'+tiles.map((l,i)=>'<button lang="ar" '+(picks.includes(i)?'disabled':'')+' onclick="pick('+i+')">'+esc(l)+'</button>').join('')+'</div>';act=btn('Не помню','grade(false)')+btn('Проверить','grade(picks.map(i=>tiles[i]).join(\'\')===plain(cur.a))','primary')}
 }
-$('#practice').innerHTML='<section class="card"><div class="face">'+top+'<div class="center" '+(!mode&&cur&&!show?'style="cursor:pointer" onclick="show=true;practice()"':'')+'>'+body+'</div><div class="actions">'+act+'</div></div></section><div class="box stats">'+
+$('#practice').innerHTML='<section class="card"><div class="face">'+top+'<div class="center" '+(!mode&&cur&&result===null?'style="cursor:pointer" onclick="turnFace()"':'')+'>'+body+'</div><div class="actions">'+act+'</div></div></section><div class="box stats">'+
 [['cards','Новые',a.filter(w=>!w.learned&&!d.scores[w.id]).length,'#f3e7d2','#875a26'],['clock','К повторению',wait.filter(w=>w.learned||d.scores[w.id]).length,'#fff0dd','#96511e'],['check','Усвоено',n,'#e1f4eb','#27633f']].map(([i,t,v,b,c])=>'<div class="row"><div class="badge" style="background:'+b+';color:'+c+'">'+ic(i)+'</div><div><b>'+v+'</b><small>'+t+'</small></div></div>').join('')+'</div>'+(manual?btn('По расписанию','go(0)'):'')}
 function refreshReviews(){
  if(document.hidden)return

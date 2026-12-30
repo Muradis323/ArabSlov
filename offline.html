@@ -466,16 +466,33 @@ function preparePieces(){
   chosen=[];verdict=''
  }
 }
+// Navigation cancels this timer through cancelTurn().
+function afterCorrect(action){
+ cancelTurn()
+ function proceed(){
+  if(document.hidden||dlg.open){advance=setTimeout(proceed,300);return}
+  advance=null;action()
+ }
+ advance=setTimeout(proceed,850)
+}
+let wrongPiece=-1
 function movePiece(i,take){
- if(verdict==='ok'||(tab===3&&miss))return
- if(take){if(chosen.length>=parts(round[position].a).length||chosen.includes(i))return;chosen.push(i)}
- else chosen.splice(i,1)
- verdict=''
- if(chosen.length===parts(round[position].a).length){
-  const item=round[position]
-  verdict=chosen.map(j=>bank[j]).join(' ')===parts(item.a).join(' ')?'ok':'bad'
-  if(tab===3&&stage===2)return recordCheck(verdict==='ok')
-  if(verdict==='ok'&&!solvedFor().includes(item.id)){solvedFor().push(item.id);save()}
+ const item=round[position]
+ if(!item||verdict==='ok'||(tab===3&&miss))return
+ const words=parts(item.a)
+ wrongPiece=-1;verdict=''
+ if(take){
+  if(chosen.includes(i)||!bank[i])return
+  if(bank[i]!==words[chosen.length]){
+   wrongPiece=i;verdict='bad';draw();return
+  }
+  chosen.push(i)
+ }else chosen.splice(i)
+ if(chosen.length===words.length){
+  verdict='ok'
+  if(tab===3&&stage===2)return recordCheck(true)
+  if(!solvedFor().includes(item.id)){solvedFor().push(item.id);save()}
+  afterCorrect(()=>{position++;newLine()})
  }
  draw()
 }
@@ -492,9 +509,9 @@ function sentenceTask(item,checking){
  const ok=verdict==='ok'
  return `<section class="box stack finish"><small>${checking?'Собери предложение':'Урок '+item.n+' · '+(position+1)+' из '+round.length}</small><h2>${esc(item.r)}</h2>
  <div class="chips answer ${verdict}" dir="rtl">${ok?`<span lang="ar">${esc(item.a)}</span>`:chosen.map((j,i)=>btn(esc(bank[j]),'movePiece('+i+',false)')).join('')||'<small dir="ltr">Собери фразу справа налево</small>'}</div>
- <div class="chips" dir="rtl">${ok?'':bank.map((s,i)=>chosen.includes(i)?'':btn(esc(s),'movePiece('+i+',true)')).join('')}</div>
- <div role="status">${ok?'Верно!':verdict?'Проверь порядок слов. Нажми на слово, чтобы вернуть его вниз.':'Выбрано '+chosen.length+' из '+parts(item.a).length}</div>
- ${ok?btn(position+1===round.length?'Завершить':'Дальше','position++;newLine()','primary'):btn('Сначала','chosen=[];verdict=&quot;&quot;;draw()')+(checking?'':'<details><summary>Подсказка</summary><span lang="ar">'+esc(item.a)+'</span></details>')}</section>`
+ <div class="chips" dir="rtl">${ok?'':bank.map((s,i)=>chosen.includes(i)?'':btn(esc(s),'movePiece('+i+',true)',verdict==='bad'&&wrongPiece===i?'bad':'')).join('')}</div>
+ <div role="status">${ok?'Верно!':verdict?'Ошибка. Выбери другое слово.':'Выбрано '+chosen.length+' из '+parts(item.a).length}</div>
+ ${ok?'':btn('Сначала','chosen=[];verdict=&quot;&quot;;draw()')+(checking?'':'<details><summary>Подсказка</summary><span lang="ar">'+esc(item.a)+'</span></details>')}</section>`
 }
 function renderGuide(){return '<div class="guide'+(view==='index'?'':' folio')+'">'+(view==='index'?courseIndex():studyView())+'</div>'}
 
@@ -589,10 +606,12 @@ function showVerb(){
 }
 function pickVerb(i){
  const t=verbRound[verbIndex]
- if(!t||verbPick!==null||!verbOptions[i])return
+ if(!t||verbOptions[verbPick]===t.answer||!verbOptions[i])return
  verbPick=i
- if(verbOptions[i]!==t.answer)verbRound.push(t)
- else if(!d.verbSolved.includes(t.id)){d.verbSolved.push(t.id);save()}
+ if(verbOptions[i]===t.answer){
+  if(!d.verbSolved.includes(t.id)){d.verbSolved.push(t.id);save()}
+  afterCorrect(()=>{verbIndex++;showVerb()})
+ }
  draw()
 }
 function verbView(){
@@ -602,11 +621,11 @@ function verbView(){
  const t=verbRound[verbIndex]
  if(!t)return head+filter+'<div class="box stack finish"><h2>Все глаголы на месте!</h2>'+btn('Повторить','startVerbs(verbFilter)','primary')+btn('К заданиям','go(7)')+'</div>'
  const answered=verbPick!==null,correct=verbOptions[verbPick]===t.answer
- const phrase=t.words.map((s,i)=>i===t.slot?'<span class="gapVerb">'+(answered?esc(s):'…')+'</span>':esc(s)).join(' ')
+ const phrase=t.words.map((s,i)=>i===t.slot?'<span class="gapVerb">'+(correct?esc(s):'…')+'</span>':esc(s)).join(' ')
  return head+filter+`<section class="box stack finish"><small>Урок ${t.n} · ${verbIndex+1} из ${verbRound.length}</small><h2>${esc(t.r)}</h2><div lang="ar" dir="rtl">${phrase}</div>
- <div role="status">${!answered?'Выбери глагол в нужной форме':correct?'Верно!':'Правильный ответ выделен. Попробуешь ещё раз в конце.'}</div>
- <div class="verbGrid">${verbOptions.map((v,i)=>`<button lang="ar" dir="rtl" onclick="pickVerb(${i})" ${answered?'disabled':''} class="${answered&&v===t.answer?'ok':verbPick===i?'bad':''}">${esc(v)}</button>`).join('')}</div>
- ${answered?btn(verbIndex+1===verbRound.length?'Завершить':'Дальше','verbIndex++;showVerb()','primary'):''}</section>`
+ <div role="status">${!answered?'Выбери глагол в нужной форме':correct?'Верно!':'Ошибка. Выбери другую форму глагола.'}</div>
+ <div class="verbGrid">${verbOptions.map((v,i)=>`<button lang="ar" dir="rtl" onclick="pickVerb(${i})" ${correct?'disabled':''} class="${correct&&v===t.answer?'ok':verbPick===i?'bad':''}">${esc(v)}</button>`).join('')}</div>
+ </section>`
 }
 
 const $=s=>document.querySelector(s), main=$('main'),dlg=$('dialog')
@@ -774,7 +793,7 @@ if(!confirm('Заменить текущие книги и прогресс да
 try{localStorage.setItem('arabus1',JSON.stringify(state))}catch{alert('Не удалось записать копию. Данные не изменены.');return}
 d=state;prepareGuide();initReviews();save();lesson=0;dlg.close();go(2);note('Копия восстановлена')
 }
-const release='17'
+const release='18'
 const hosted=false
 let registration,available=false,busy=false,updateText='',offlineInfo='Данные хранятся на устройстве'
 function paintUpdate(){
@@ -1080,6 +1099,10 @@ if(document.hidden||dlg.open){advance=setTimeout(resumeCard,300);return}
 advance=null;next()
 }
 function pick(i){if(result!==null||picks.includes(i))return;picks.push(i);practice()}
+function turnFace(){
+ if(!cur||mode||result!==null)return
+ show=!show;practice()
+}
 function directionButton(){
  const label=d.rev?'Русский → Арабский':'Арабский → Русский'
  return btn(label,'switchDirection()','direction','flip',label+'. Поменять языки местами')
@@ -1095,10 +1118,10 @@ if(!cur){body=a.length?'<h2>На сейчас всё!</h2><p>Ближайшее 
 else{
 let ar='<div class="ar" lang="ar">'+esc(cur.a)+'</div>',ru='<div class="ru">'+esc(cur.r)+'</div>'
 if(!mode){
-body=(d.rev?ru:ar)+(show?(d.rev?ar:ru):'')
+body=show?(d.rev?ar:ru):(d.rev?ru:ar)
 if(result===null){
 act=btn('Не узнал','grade(false)','bad rate','miss')+btn('Знаю','grade(true)','ok rate','check')
-if(!show)body+=btn('Показать перевод','show=true;practice()','reveal','eye')
+body+=btn(show?'Вернуться к слову':'Показать перевод','event.stopPropagation();turnFace()','reveal','eye')
 }else{
 act='<div role="status" class="feedback '+(result?'ok':'bad')+'" style="--delay:'+(result?775:3650)+'ms">'+(result?(manual?'Знаю':'Повтор через '+(cur.learned?'2 месяца':levels[level(cur)])):'В конце соберём по буквам')+'</div>'
 }
@@ -1106,7 +1129,7 @@ act='<div role="status" class="feedback '+(result?'ok':'bad')+'" style="--delay:
 else if(result!==null){body='<span class="pill '+(result?'ok':'bad')+'">'+(result?'Верно!':'Правильный ответ')+'</span>'+ar+ru;act=btn('Дальше','next()','primary')}
 else{let s=picks.map(i=>tiles[i]).join('');body='<small>Собери по буквам без огласовок и пробелов</small>'+ru+'<div class="row" style="width:100%"><div class="answer" style="min-width:0;flex:1;overflow-wrap:anywhere" lang="ar">'+esc(s)+'</div>'+icon('x','Стереть букву','picks.pop();practice()')+'</div><div class="row tiles">'+tiles.map((l,i)=>'<button lang="ar" '+(picks.includes(i)?'disabled':'')+' onclick="pick('+i+')">'+esc(l)+'</button>').join('')+'</div>';act=btn('Не помню','grade(false)')+btn('Проверить','grade(picks.map(i=>tiles[i]).join(\'\')===plain(cur.a))','primary')}
 }
-$('#practice').innerHTML='<section class="card"><div class="face">'+top+'<div class="center" '+(!mode&&cur&&!show?'style="cursor:pointer" onclick="show=true;practice()"':'')+'>'+body+'</div><div class="actions">'+act+'</div></div></section><div class="box stats">'+
+$('#practice').innerHTML='<section class="card"><div class="face">'+top+'<div class="center" '+(!mode&&cur&&result===null?'style="cursor:pointer" onclick="turnFace()"':'')+'>'+body+'</div><div class="actions">'+act+'</div></div></section><div class="box stats">'+
 [['cards','Новые',a.filter(w=>!w.learned&&!d.scores[w.id]).length,'#f3e7d2','#875a26'],['clock','К повторению',wait.filter(w=>w.learned||d.scores[w.id]).length,'#fff0dd','#96511e'],['check','Усвоено',n,'#e1f4eb','#27633f']].map(([i,t,v,b,c])=>'<div class="row"><div class="badge" style="background:'+b+';color:'+c+'">'+ic(i)+'</div><div><b>'+v+'</b><small>'+t+'</small></div></div>').join('')+'</div>'+(manual?btn('По расписанию','go(0)'):'')}
 function refreshReviews(){
  if(document.hidden)return

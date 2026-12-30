@@ -203,16 +203,33 @@ function preparePieces(){
   chosen=[];verdict=''
  }
 }
+// Navigation cancels this timer through cancelTurn().
+function afterCorrect(action){
+ cancelTurn()
+ function proceed(){
+  if(document.hidden||dlg.open){advance=setTimeout(proceed,300);return}
+  advance=null;action()
+ }
+ advance=setTimeout(proceed,850)
+}
+let wrongPiece=-1
 function movePiece(i,take){
- if(verdict==='ok'||(tab===3&&miss))return
- if(take){if(chosen.length>=parts(round[position].a).length||chosen.includes(i))return;chosen.push(i)}
- else chosen.splice(i,1)
- verdict=''
- if(chosen.length===parts(round[position].a).length){
-  const item=round[position]
-  verdict=chosen.map(j=>bank[j]).join(' ')===parts(item.a).join(' ')?'ok':'bad'
-  if(tab===3&&stage===2)return recordCheck(verdict==='ok')
-  if(verdict==='ok'&&!solvedFor().includes(item.id)){solvedFor().push(item.id);save()}
+ const item=round[position]
+ if(!item||verdict==='ok'||(tab===3&&miss))return
+ const words=parts(item.a)
+ wrongPiece=-1;verdict=''
+ if(take){
+  if(chosen.includes(i)||!bank[i])return
+  if(bank[i]!==words[chosen.length]){
+   wrongPiece=i;verdict='bad';draw();return
+  }
+  chosen.push(i)
+ }else chosen.splice(i)
+ if(chosen.length===words.length){
+  verdict='ok'
+  if(tab===3&&stage===2)return recordCheck(true)
+  if(!solvedFor().includes(item.id)){solvedFor().push(item.id);save()}
+  afterCorrect(()=>{position++;newLine()})
  }
  draw()
 }
@@ -229,9 +246,9 @@ function sentenceTask(item,checking){
  const ok=verdict==='ok'
  return `<section class="box stack finish"><small>${checking?'Собери предложение':'Урок '+item.n+' · '+(position+1)+' из '+round.length}</small><h2>${esc(item.r)}</h2>
  <div class="chips answer ${verdict}" dir="rtl">${ok?`<span lang="ar">${esc(item.a)}</span>`:chosen.map((j,i)=>btn(esc(bank[j]),'movePiece('+i+',false)')).join('')||'<small dir="ltr">Собери фразу справа налево</small>'}</div>
- <div class="chips" dir="rtl">${ok?'':bank.map((s,i)=>chosen.includes(i)?'':btn(esc(s),'movePiece('+i+',true)')).join('')}</div>
- <div role="status">${ok?'Верно!':verdict?'Проверь порядок слов. Нажми на слово, чтобы вернуть его вниз.':'Выбрано '+chosen.length+' из '+parts(item.a).length}</div>
- ${ok?btn(position+1===round.length?'Завершить':'Дальше','position++;newLine()','primary'):btn('Сначала','chosen=[];verdict=&quot;&quot;;draw()')+(checking?'':'<details><summary>Подсказка</summary><span lang="ar">'+esc(item.a)+'</span></details>')}</section>`
+ <div class="chips" dir="rtl">${ok?'':bank.map((s,i)=>chosen.includes(i)?'':btn(esc(s),'movePiece('+i+',true)',verdict==='bad'&&wrongPiece===i?'bad':'')).join('')}</div>
+ <div role="status">${ok?'Верно!':verdict?'Ошибка. Выбери другое слово.':'Выбрано '+chosen.length+' из '+parts(item.a).length}</div>
+ ${ok?'':btn('Сначала','chosen=[];verdict=&quot;&quot;;draw()')+(checking?'':'<details><summary>Подсказка</summary><span lang="ar">'+esc(item.a)+'</span></details>')}</section>`
 }
 function renderGuide(){return '<div class="guide'+(view==='index'?'':' folio')+'">'+(view==='index'?courseIndex():studyView())+'</div>'}
 
@@ -326,10 +343,12 @@ function showVerb(){
 }
 function pickVerb(i){
  const t=verbRound[verbIndex]
- if(!t||verbPick!==null||!verbOptions[i])return
+ if(!t||verbOptions[verbPick]===t.answer||!verbOptions[i])return
  verbPick=i
- if(verbOptions[i]!==t.answer)verbRound.push(t)
- else if(!d.verbSolved.includes(t.id)){d.verbSolved.push(t.id);save()}
+ if(verbOptions[i]===t.answer){
+  if(!d.verbSolved.includes(t.id)){d.verbSolved.push(t.id);save()}
+  afterCorrect(()=>{verbIndex++;showVerb()})
+ }
  draw()
 }
 function verbView(){
@@ -339,9 +358,9 @@ function verbView(){
  const t=verbRound[verbIndex]
  if(!t)return head+filter+'<div class="box stack finish"><h2>Все глаголы на месте!</h2>'+btn('Повторить','startVerbs(verbFilter)','primary')+btn('К заданиям','go(7)')+'</div>'
  const answered=verbPick!==null,correct=verbOptions[verbPick]===t.answer
- const phrase=t.words.map((s,i)=>i===t.slot?'<span class="gapVerb">'+(answered?esc(s):'…')+'</span>':esc(s)).join(' ')
+ const phrase=t.words.map((s,i)=>i===t.slot?'<span class="gapVerb">'+(correct?esc(s):'…')+'</span>':esc(s)).join(' ')
  return head+filter+`<section class="box stack finish"><small>Урок ${t.n} · ${verbIndex+1} из ${verbRound.length}</small><h2>${esc(t.r)}</h2><div lang="ar" dir="rtl">${phrase}</div>
- <div role="status">${!answered?'Выбери глагол в нужной форме':correct?'Верно!':'Правильный ответ выделен. Попробуешь ещё раз в конце.'}</div>
- <div class="verbGrid">${verbOptions.map((v,i)=>`<button lang="ar" dir="rtl" onclick="pickVerb(${i})" ${answered?'disabled':''} class="${answered&&v===t.answer?'ok':verbPick===i?'bad':''}">${esc(v)}</button>`).join('')}</div>
- ${answered?btn(verbIndex+1===verbRound.length?'Завершить':'Дальше','verbIndex++;showVerb()','primary'):''}</section>`
+ <div role="status">${!answered?'Выбери глагол в нужной форме':correct?'Верно!':'Ошибка. Выбери другую форму глагола.'}</div>
+ <div class="verbGrid">${verbOptions.map((v,i)=>`<button lang="ar" dir="rtl" onclick="pickVerb(${i})" ${correct?'disabled':''} class="${correct&&v===t.answer?'ok':verbPick===i?'bad':''}">${esc(v)}</button>`).join('')}</div>
+ </section>`
 }
