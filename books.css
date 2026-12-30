@@ -235,3 +235,14 @@ dialog::backdrop{background:#13231870}
  .tools .primary{font-size:13px;margin:0}
  .bar{gap:4px}
 }
+
+.direction{background:var(--wash);color:var(--hot);border-color:transparent;gap:6px;min-height:44px;font-size:14px;padding:9px 11px}
+.direction svg{width:17px}
+.face .between:has(.direction){flex-wrap:wrap}
+.sectionBook.exercise{grid-template-columns:44px minmax(0,1fr) 20px;width:100%}
+.exercise .seal{width:44px;height:44px}
+.gapVerb{display:inline-block;background:var(--wash);color:var(--hot);border-bottom:2px solid var(--green);border-radius:8px;min-width:2.5em}
+.verbGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.verbGrid button[lang]{font-size:clamp(23px,calc(var(--as)*.44),34px);padding:5px 2px;overflow-wrap:anywhere;line-height:1.55}
+.verbGrid button:disabled{opacity:.63}
+.verbGrid button:is(.ok,.bad):disabled{opacity:1}

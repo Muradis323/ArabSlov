@@ -195,8 +195,11 @@ function preparePieces(){
  const item=round[position]
  if(item){
   const words=parts(item.a)
-  bank=shuffle([...words,...decoys(words)])
-  if(bank.filter(s=>words.includes(s)).join(' ')===words.join(' ')){const first=bank.findIndex(s=>words.includes(s)),last=bank.findLastIndex(s=>words.includes(s));[bank[first],bank[last]]=[bank[last],bank[first]]}
+  bank=shuffle(words)
+  if(bank.join(' ')===words.join(' ')){
+   const j=bank.findIndex(s=>s!==bank[0])
+   if(j>0)[bank[0],bank[j]]=[bank[j],bank[0]]
+  }
   chosen=[];verdict=''
  }
 }
@@ -215,11 +218,11 @@ function movePiece(i,take){
 }
 function buildView(){
  const item=round[position],all=pairsFor(filterUnit)
- const heading=btn('Практика','go(5)','crumb','letters')+'<h2>'+nameOf(d.src)+'</h2>'
+ const heading=btn(folder().guide?'К заданиям':'Практика',folder().guide?'go(7)':'go(5)','crumb','letters')+'<h2>'+(folder().guide?'Предложения':nameOf(d.src))+'</h2>'
  if(!all.length&&!folder().guide&&!folder().sentences?.some(rows=>rows.length))return heading+'<div class="box stack">Курс содержит только слова. Предложений для сборки пока нет.</div>'
  if(!all.length)return heading+'<div class="box stack">Пройди урок, чтобы здесь появились предложения.'+btn('К урокам','showContents()','primary')+'</div>'
  const head=heading+`<select class="practiceSelect" aria-label="Практика по уроку" onchange="assemble(+this.value)"><option value="0">Все пройденные уроки</option>${unlocked(folder()).filter(u=>u.lines.length).map(u=>`<option value="${u.n}" ${u.n===filterUnit?'selected':''}>Урок ${u.n}</option>`).join('')}</select><small>Собрано ${all.filter(t=>solvedFor().includes(t.id)).length} из ${all.length}</small>`
- if(!item)return head+'<div class="box stack finish"><h2>Все предложения собраны!</h2>'+btn('Повторить','assemble(filterUnit)','primary')+btn('К практике','go(5)')+'</div>'
+ if(!item)return head+'<div class="box stack finish"><h2>Все предложения собраны!</h2>'+btn('Повторить','assemble(filterUnit)','primary')+btn('К заданиям',folder().guide?'go(7)':'go(5)')+'</div>'
  return head+sentenceTask(item,false)
 }
 function sentenceTask(item,checking){
@@ -227,8 +230,8 @@ function sentenceTask(item,checking){
  return `<section class="box stack finish"><small>${checking?'Собери предложение':'Урок '+item.n+' · '+(position+1)+' из '+round.length}</small><h2>${esc(item.r)}</h2>
  <div class="chips answer ${verdict}" dir="rtl">${ok?`<span lang="ar">${esc(item.a)}</span>`:chosen.map((j,i)=>btn(esc(bank[j]),'movePiece('+i+',false)')).join('')||'<small dir="ltr">Собери фразу справа налево</small>'}</div>
  <div class="chips" dir="rtl">${ok?'':bank.map((s,i)=>chosen.includes(i)?'':btn(esc(s),'movePiece('+i+',true)')).join('')}</div>
- <div role="status">${ok?'Верно!':verdict?'Проверь слова и порядок. Нажми на лишнее слово, чтобы убрать его.':'Выбрано '+chosen.length+' из '+parts(item.a).length+' · Есть лишние слова'}</div>
- ${ok?btn(position+1===round.length?'Завершить':'Дальше','position++;newLine()','primary'):btn('Сначала','chosen=[];verdict="";draw()')+(checking?'':'<details><summary>Подсказка</summary><span lang="ar">'+esc(item.a)+'</span></details>')}</section>`
+ <div role="status">${ok?'Верно!':verdict?'Проверь порядок слов. Нажми на слово, чтобы вернуть его вниз.':'Выбрано '+chosen.length+' из '+parts(item.a).length}</div>
+ ${ok?btn(position+1===round.length?'Завершить':'Дальше','position++;newLine()','primary'):btn('Сначала','chosen=[];verdict=&quot;&quot;;draw()')+(checking?'':'<details><summary>Подсказка</summary><span lang="ar">'+esc(item.a)+'</span></details>')}</section>`
 }
 function renderGuide(){return '<div class="guide'+(view==='index'?'':' folio')+'">'+(view==='index'?courseIndex():studyView())+'</div>'}
 
@@ -255,7 +258,7 @@ function readImported(n){
 }
 function openSection(p,t){
  d.src=p;lesson=0;view='index'
- if(t===5)assemble(0);else go(1)
+ if(t===5){if(folder().guide)go(7);else assemble(0)}else go(1)
 }
 function sectionList(t){
  const practiceMode=t===5
@@ -267,36 +270,78 @@ function sectionList(t){
   const caption=!f.course&&!total?'Добавить слова':total?(practiceMode?'Собрано фраз':'Усвоено слов')+' · '+count+' из '+total:practiceMode&&!f.guide&&!f.sentences?.some(a=>a.length)?'В курсе нет предложений':'Откроется после прохождения урока'
   return `<button class="sectionBook" onclick="openSection(${f.id},${t})"><span class="miniBook ${f.guide?'photo':''}" style="background-color:${f.tone}"></span><span><strong>${title}</strong>${f.guide?'<small>Первый год обучения</small>':''}<small>${caption}</small>${total?'<progress max="'+total+'" value="'+count+'"></progress>':''}</span>${ic('down')}</button>`
  }).join('')
- return '<h1>'+(practiceMode?'Практика':'Словари')+'</h1><p class="muted">'+(practiceMode?'Собирай предложения из пройденных уроков. Среди вариантов есть лишние слова.':'Здесь собраны слова из всех пройденных уроков каждого курса.')+'</p><div class="sectionList">'+rows+'</div>'+(practiceMode?'':btn('Создать словарь','folderForm()','newDict','plus')+brainButton(true))
+ return '<h1>'+(practiceMode?'Практика':'Словари')+'</h1><p class="muted">'+(practiceMode?'Собирай предложения и подбирай формы глаголов из пройденных уроков.':'Здесь собраны слова из всех пройденных уроков каждого курса.')+'</p><div class="sectionList">'+rows+'</div>'+(practiceMode?'':btn('Создать словарь','folderForm()','newDict','plus')+brainButton(true))
 }
 function parts(s){return s.replace(/[؟،.!?؛]/g,'').replace(/\s+—\s+/g,' ').trim().split(/\s+/).filter(Boolean)}
-const families=[
- 'هُوَ هِيَ هُمْ هُنَّ','أَنْتَ أَنْتِ أَنْتُمْ أَنْتُنَّ','أَنَا نَحْنُ','هَٰذَا هَٰذِهِ هَٰؤُلَاءِ',
- 'كَبِيرٌ كَبِيرَةٌ كِبَارٌ كَبِيرَاتٌ','صَغِيرٌ صَغِيرَةٌ صِغَارٌ صَغِيرَاتٌ',
- 'طَوِيلٌ طَوِيلَةٌ طِوَالٌ','قَصِيرٌ قَصِيرَةٌ قِصَارٌ قَصِيرَاتٌ',
- 'الرَّجُلُ الرِّجَالُ الْمَرْأَةُ النِّسَاءُ','مَنْ مَا لِمَنْ',
- 'مُعَلِّمٌ مُعَلِّمَةٌ مُعَلِّمُونَ مُعَلِّمَاتٌ','تِلْمِيذٌ تِلْمِيذَةٌ تَلَامِيذُ تِلْمِيذَاتٌ',
- 'لِلْمُعَلِّمِ لِلْمُعَلِّمَةِ لِلتِّلْمِيذِ لِلتِّلْمِيذَةِ',
- 'كِتَابٌ كُتُبٌ الْكِتَابُ الْكُتُبُ','دَفْتَرٌ دَفَاتِرُ الدَّفْتَرُ الدَّفَاتِرُ',
- 'مِحْفَظَةٌ مَحَافِظُ الْمِحْفَظَةُ الْمَحَافِظُ','قَلَمٌ أَقْلَامٌ الْقَلَمُ الْأَقْلَامُ'
-].map(s=>s.normalize().split(' '))
-function decoys(words){
- const used=new Set(words.map(s=>s.normalize())),extra=[]
- const add=s=>{if(s&&!used.has(s.normalize())){extra.push(s);used.add(s.normalize())}}
- const similar=shuffle(words).map(w=>families.find(g=>g.includes(w.normalize()))||[])
- const limit=words.length>2?3:2
- for(let i=0;i<3&&extra.length<limit;i++)for(const g of similar){
-  add(shuffle(g.filter(s=>!used.has(s)))[0])
-  if(extra.length===limit)break
+// One reviewed word position per example. A dash means no cloze in this sentence.
+const verbSlots={"8": "--11----", "9": "2200022", "10": "11100-2-", "12": "----30--", "14": "111----1", "15": "----1---", "16": "111----", "17": "11110011", "18": "0102011", "19": "20110--", "20": "10100110", "21": "-0---1--", "22": "---10--", "23": "10-----", "25": "2112-21", "26": "----1-0", "28": "1010---", "29": "01001-1", "30": "0-111-1-", "31": "1-00011", "32": "00-001-", "33": "2-01021", "34": "00001-1", "35": "0-10--1", "36": "-0-0---", "37": "0---000", "38": "----0--", "39": "0-100--", "40": "-000001", "41": "0--22--", "42": "---0---", "43": "1-000-0", "44": "00200--", "45": "2010013", "46": "1---00-", "47": "0-0-10-", "48": "11000--", "49": "11-0220", "50": "010----", "51": "-21100", "52": "00000-", "53": "221-00", "54": "0200-0", "55": "00031-", "56": "100010", "57": "--00--", "58": "---010", "59": "--1--1", "60": "-----0", "61": "132300", "62": "010000", "63": "000-0-", "64": "0-0002", "65": "--0--0", "66": "202011", "67": "-0-000", "68": "100-00", "69": "103-01", "70": "00-000", "71": "00010-", "72": "5110-0", "73": "101000", "74": "321030", "75": "-1----", "76": "10--10", "77": "020000", "78": "--1110", "79": "30-000", "80": "002120"}
+const verbGroups=['قرأ قرأته تقرأ يقرأ أقرأ نقرأ قرأت قرأته قرأتها قرأتم يقرؤون يقرأن تقرؤون تقرأن اقرأ اقرئي اقرؤوا اقرأن تقرؤوا سيقرأ ليقرأ','كتب كتبت يكتب تكتب اكتب','شرب شربت أشرب يشرب اشرب','لعب لعبت يلعب نلعب تلعب تلعبي','ذهب ذهبت ذهبنا ذهبن يذهبن ذهبا نذهب سنذهب أذهب','ليس ليست لست','كان كنت كن تكن','قام قامت قاموا قم قمت قمنا تقم يقوم','نزل نزلت','سكن سكنوا سكنتم سكنا سكنتن سكنّ نسكن يسكن','أكل أكلت كل يأكل نأكل','درس درست أدرس تدرسون ندرس','تريد أريد','تفعل تفعلين فعلت يفعل أفعل','فهم فهمت يفهم يفهمه','أخذ أخذت خذ خذي خذني','دخل ادخل دخلت','سمع سمعت نسمع','رأت رأيت','علم تعلم أعلم','دق دقوا','طبخت تطبخ اطبخي','جلس يجلس اجلس نجلس','عمل يعمل عملتم','قفز قفزت يقفز','نوى تنوي أنوي','حفظ يحفظ نحفظ','زار زرنا سنزور','وصف وصفت صف','دارت دار','ساعد ساعدت','وضع وضعت ضعي','جاء يجئ','حدثني سنتحدث'].map(g=>g.split(' ').map(cleanVerb))
+function cleanVerb(s){return s.replace(/[ـً-ٰٟ]/g,'')}
+function verbTasks(){
+ return pairsFor(0).flatMap(t=>{
+  const slot=verbSlots[t.n]?.[Number(t.id.split('-')[1])]
+  if(!slot||slot==='-')return []
+  const words=parts(t.a),answer=words[+slot]
+  return [{...t,slot:+slot,answer,words}]
+ })
+}
+function practiceHub(){
+ const lines=pairsFor(0),verbs=verbTasks()
+ const entry=(name,action,iconKey,items,done)=>`<button class="sectionBook exercise" onclick="${action}"><span class="seal">${ic(iconKey)}</span><span><strong>${name}</strong><small>${items.length?'Выполнено '+items.filter(t=>done.includes(t.id)).length+' из '+items.length:'Пока нет заданий'}</small></span>${ic('down')}</button>`
+ return btn('Практика','go(5)','crumb','letters')+'<h1>Учебник арабского языка</h1><div class="sectionList">'+entry('Предложения','assemble(0)','letters',lines,d.solved)+entry('Практика глаголов','startVerbs(0)','book',verbs,d.verbSolved||[])+'</div>'
+}
+let verbRound,verbOptions,verbIndex,verbFilter,verbPick,verbUnits,verbPool
+function startVerbs(n){
+ const tasks=verbTasks()
+ verbUnits=[...new Set(tasks.map(t=>t.n))]
+ verbFilter=n
+ const all=tasks.filter(t=>!n||t.n===n)
+ d.verbSolved??=[]
+ const left=all.filter(t=>!d.verbSolved.includes(t.id))
+ verbRound=shuffle(left.length?left:all)
+ verbPool=tasks.map(t=>t.answer)
+ // Additional conjugations from vocabulary entries in completed lessons.
+ for(const [lessonNo,indices] of Object.entries({10:[2,4,5],14:[8,14],17:[0,1,2,3,4,5,6,7,8,9,10],18:[11,12,13],20:[8,10],23:[17,18,19,20,21,22,23,24],25:[11,12,13,14,15],29:[0,1,2,3,4,5,6,7]})){
+  if(passed(+lessonNo))for(const i of indices)verbPool.push(parts(units[lessonNo-1].words[i][0]).at(-1))
  }
- if(extra.length<limit){
-  const bases=words.map(clean)
-  const more=shuffle([...new Set([...trainingWords().flatMap(w=>parts(w.a)),...families[0],...families[1]])])
-   .filter(s=>!/[،ـ]/.test(s)&&!bases.includes(clean(s)))
-   .map(s=>{const a=clean(s);return {s,rank:Math.max(...bases.map(b=>
-    (a.slice(0,3)===b.slice(0,3)?5:0)+(a.at(-1)===b.at(-1)?2:0)+(a[0]===b[0]?2:0)-Math.abs(a.length-b.length)))}})
-   .sort((a,b)=>b.rank-a.rank).map(x=>x.s)
-  for(const s of more){add(s);if(extra.length===limit)break}
+ verbIndex=0;showVerb()
+}
+function showVerb(){
+ verbPick=null
+ const t=verbRound[verbIndex]
+ if(t){
+  const key=cleanVerb(t.answer),family=verbGroups.find(g=>g.includes(key))||[key]
+  const rank=v=>family.includes(cleanVerb(v))?2:cleanVerb(v).slice(-3)===key.slice(-3)?1:0
+  const forms=shuffle([...new Set(verbPool)]).sort((a,b)=>rank(b)-rank(a))
+  const seen=new Set(),opts=[]
+  for(const v of [t.answer,...forms]){
+   const k=v.normalize().replace(/[ِْ]$/u,'')
+   if(seen.has(k))continue
+   seen.add(k);opts.push(v)
+   if(opts.length===6)break
+  }
+  verbOptions=shuffle(opts)
  }
- return extra
+ go(8)
+}
+function pickVerb(i){
+ const t=verbRound[verbIndex]
+ if(!t||verbPick!==null||!verbOptions[i])return
+ verbPick=i
+ if(verbOptions[i]!==t.answer)verbRound.push(t)
+ else if(!d.verbSolved.includes(t.id)){d.verbSolved.push(t.id);save()}
+ draw()
+}
+function verbView(){
+ const head=btn('К заданиям','go(7)','crumb','book')+'<h2>Практика глаголов</h2>'
+ if(!verbUnits.length)return head+'<div class="box stack">Пройди урок с глаголами. Первые примеры есть в уроке 8.'+btn('К урокам','showContents()','primary')+'</div>'
+ const filter='<select class="practiceSelect" aria-label="Глаголы по уроку" onchange="startVerbs(+this.value)"><option value="0">Все пройденные уроки</option>'+verbUnits.map(n=>'<option value="'+n+'" '+(n===verbFilter?'selected':'')+'>Урок '+n+'</option>').join('')+'</select>'
+ const t=verbRound[verbIndex]
+ if(!t)return head+filter+'<div class="box stack finish"><h2>Все глаголы на месте!</h2>'+btn('Повторить','startVerbs(verbFilter)','primary')+btn('К заданиям','go(7)')+'</div>'
+ const answered=verbPick!==null,correct=verbOptions[verbPick]===t.answer
+ const phrase=t.words.map((s,i)=>i===t.slot?'<span class="gapVerb">'+(answered?esc(s):'…')+'</span>':esc(s)).join(' ')
+ return head+filter+`<section class="box stack finish"><small>Урок ${t.n} · ${verbIndex+1} из ${verbRound.length}</small><h2>${esc(t.r)}</h2><div lang="ar" dir="rtl">${phrase}</div>
+ <div role="status">${!answered?'Выбери глагол в нужной форме':correct?'Верно!':'Правильный ответ выделен. Попробуешь ещё раз в конце.'}</div>
+ <div class="verbGrid">${verbOptions.map((v,i)=>`<button lang="ar" dir="rtl" onclick="pickVerb(${i})" ${answered?'disabled':''} class="${answered&&v===t.answer?'ok':verbPick===i?'bad':''}">${esc(v)}</button>`).join('')}</div>
+ ${answered?btn(verbIndex+1===verbRound.length?'Завершить':'Дальше','verbIndex++;showVerb()','primary'):''}</section>`
 }
