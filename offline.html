@@ -182,7 +182,7 @@ main{margin-bottom:calc(108px + env(safe-area-inset-bottom))}
 #rows,.wordSwipe,.knownRow{min-width:0}
 .wordSwipe{overflow:hidden;position:relative;--reveal:156px;border-bottom:1px solid var(--line)}
 .wordFace{position:relative;z-index:1;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;background:var(--paper);border:0;transition:transform .19s ease;gap:8px}
-.wordFace .moreWord{min-width:40px;padding:8px 4px;min-height:44px;letter-spacing:1px}
+
 .wordSwipe.revealed .wordFace{transform:translateX(calc(-1 * var(--reveal)))}
 .wordActions{position:absolute;inset:5px 0 5px auto;width:var(--reveal);display:flex;gap:4px}
 .wordActions button{padding:7px;border:0}
@@ -767,7 +767,7 @@ const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.r
 function note(t){clearTimeout(timer);$('#msg').textContent=t;timer=setTimeout(()=>$('#msg').textContent='',3200)}
 function save(){if(!storageOK)return;try{localStorage.setItem('arabus1',JSON.stringify(d))}catch{alert('Не удалось сохранить данные. Проверьте свободное место и разрешения браузера.')}}
 function applyAppearance(){document.body.classList.toggle('dark',d.night);for(let k of ['as','rs','af','rf'])document.body.style.setProperty('--'+k,k.endsWith('s')?d[k]+'px':fontLists[k[0]][d[k]][1])}
-function go(t){stopClip();if(t===2||t>=4)lesson=0;cancelTurn();cardQueue=null;spelling=[];mode=0;window.scrollTo(0,0);tab=t;query='';manual=false;cur=null;draw()}
+function go(t){stopClip();endMicSession();if(t===0&&d.autoVoice)unlockSound();if(t===2||t>=4)lesson=0;cancelTurn();cardQueue=null;spelling=[];mode=0;window.scrollTo(0,0);tab=t;query='';manual=false;cur=null;draw()}
 function source(p,t=tab){view="index";lesson=0;d.src=p;if(folder()?.course&&t===1&&tab===2)t=3;save();dlg.close();go(t)}
 function modal(t,s){dlg.innerHTML='<div class="stack"><div class="row between"><h2>'+t+'</h2>'+icon('x','Закрыть','dlg.close()')+'</div>'+s+'</div>';dlg.showModal()}
 const visibleBooks=()=>d.folders.filter(f=>!(f.course&&f.title===textbook.title)&&(f.id!==-1||d.own.some(w=>w.p===-1)))
@@ -805,22 +805,64 @@ async function readClip(key){
 function voiceButton(w){
  return w.voice?icon('sound','Прослушать запись',"playClip('"+w.id+"')"):''
 }
+let soundContext,soundSource,clipVersion=0
+function unlockSound(){
+ const Context=window.AudioContext||window.webkitAudioContext
+ if(!Context)return
+ try{
+  soundContext??=new Context()
+  if(soundContext.state!=='running')soundContext.resume().catch(()=>{})
+ }catch{}
+}
+function setAutoVoice(on){
+ d.autoVoice=on;save()
+ if(on)unlockSound()
+ else stopClip()
+}
+function soundSettings(){
+ return `<section class="voicePanel"><label class="row between"><b>Автоозвучка карточек</b><input type="checkbox" role="switch" style="width:24px;height:24px;flex:none" ${d.autoVoice?'checked':''} onchange="setAutoVoice(this.checked)"></label>
+ <small>Проигрывать мою запись, когда первым показано арабское слово.</small>
+ <details><summary>Доступ к микрофону на iPhone</summary><small>В Safari открой меню страницы → Настройки веб-сайта → Микрофон → Разрешить. Между записями микрофон выключен. При выходе из словаря доступ освобождается.</small></details></section>`
+}
+function autoVoice(){
+ stopClip()
+ if(!d.autoVoice||tab!==0||mode||d.rev||!cur?.voice||document.hidden||dlg.open)return
+ playClip(cur.id,true)
+}
 function stopClip(){
+ clipVersion++
+ if(soundSource){soundSource.stop();soundSource.disconnect();soundSource=null}
  if(playing){playing.pause();playing.remove?.()}
  playing=null
 }
-async function playClip(id){
+async function playClip(id,automatic=false){
  const w=d.own.find(x=>x.id===id)
  if(!w?.voice)return
  stopClip()
+ const version=clipVersion
+ if(!automatic)unlockSound()
  const audio=playing=new Audio()
  try{
   const data=await readClip(w.voice)
   if(playing!==audio)return
+  if(soundContext?.state==='running'){
+   try{
+    const bytes=Uint8Array.from(atob(data.split(',')[1]),c=>c.charCodeAt(0))
+    const decoded=await soundContext.decodeAudioData(bytes.buffer)
+    if(version!==clipVersion)return
+    if(soundContext.state==='running'){
+     const src=soundSource=soundContext.createBufferSource()
+     src.buffer=decoded;src.connect(soundContext.destination)
+     src.onended=()=>{if(soundSource===src){src.disconnect();soundSource=null}}
+     src.start();return
+    }
+   }catch{if(version!==clipVersion)return}
+  }
   audio.src=data
   await audio.play()
  }catch(err){
   if(playing!==audio)return
+  if(automatic){note('Нажми «Прослушать», чтобы включить воспроизведение.');return}
   if(err.name==='NotAllowedError'&&audio.src){
    const old=$('#manualVoice')
    if(old)old.remove()
@@ -830,10 +872,15 @@ async function playClip(id){
   }else note('Не удалось воспроизвести запись. Открой карточку для редактирования.')
  }
 }
+let micSession
+function endMicSession(){
+ micSession?.getTracks().forEach(t=>t.stop())
+ micSession=null
+}
 function releaseMic(e){
  clearTimeout(e.timer)
  if(e.rec?.state==='recording')e.rec.stop()
- e.stream?.getTracks().forEach(t=>t.stop())
+ if(e.stream&&e.stream===micSession)e.stream.getTracks().forEach(t=>t.enabled=false)
  e.stream=null
 }
 function closeEditor(){
@@ -844,9 +891,13 @@ function closeEditor(){
  e.player.pause();e.player.removeAttribute('src');e.player.load()
 }
 dlg.addEventListener('close',()=>{if(!dlg.open){closeEditor();stopClip()}})
-window.addEventListener('pagehide',()=>{stopClip();if(editor){closeEditor();dlg.close()}})
+window.addEventListener('pagehide',()=>{stopClip();endMicSession();if(editor){closeEditor();dlg.close()}})
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden&&editor?.rec?.state==='recording')stopRecording()
+ if(document.hidden){
+  stopClip()
+  if(editor?.rec?.state==='recording')stopRecording()
+  endMicSession()
+ }
 })
 function paintVoice(e,message=''){
  if(editor!==e)return
@@ -903,12 +954,14 @@ async function toggleRecord(){
  if(e.busy)return
  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return paintVoice(e,'Запись недоступна. Открой приложение по ссылке HTTPS в Safari или Chrome.')
  e.player.pause();e.busy=true
- paintVoice(e,'Разреши доступ к микрофону.')
+ if(micSession&&!micSession.getAudioTracks().some(t=>t.readyState==='live'))endMicSession()
+ paintVoice(e,micSession?'Подготовка записи…':'Подключение микрофона…')
  const fail=msg=>{e.busy=e.recording=false;releaseMic(e);paintVoice(e,msg)}
  try{
-  const stream=await navigator.mediaDevices.getUserMedia({audio:true})
+  const stream=micSession||await navigator.mediaDevices.getUserMedia({audio:true})
   if(e!==editor||!dlg.open||document.hidden){stream.getTracks().forEach(t=>t.stop());if(editor===e)fail('Запись отменена.');return}
-  e.stream=stream
+  e.stream=micSession=stream
+  stream.getAudioTracks().forEach(t=>t.enabled=true)
   const type=['audio/mp4','audio/webm;codecs=opus','audio/ogg;codecs=opus'].find(t=>MediaRecorder.isTypeSupported?.(t))
   const rec=e.rec=new MediaRecorder(stream,type?{mimeType:type}:{})
   const chunks=[]
@@ -995,7 +1048,7 @@ const original=Array.isArray(w.original)&&w.original.length===2&&w.original.ever
 return {id:w.id,p:w.p,...original,...(w.learned===true?{learned:true,reviewAt:Number.isFinite(w.reviewAt)&&w.reviewAt>=0&&w.reviewAt<=8640000000000000?w.reviewAt:monthsAhead(2)}:{}),...(w.spell===true?{spell:true}:{}),r:capital(w.r),a:w.a,lesson:Number.isInteger(w.lesson)?w.lesson:undefined}
 })
 const range=(n,min,max,alt)=>Number.isInteger(n)&&n>=min&&n<=max?n:alt
-state={verbSolved:Array.isArray(v.verbSolved)?v.verbSolved.filter(x=>typeof x==='string'&&/^\d+-\d+$/.test(x)):[],checks:v.checks&&typeof v.checks==='object'&&!Array.isArray(v.checks)?v.checks:{},passed:units.filter(u=>Array.isArray(v.passed)&&v.passed.includes(u.n)).map(u=>u.n),solved:Array.isArray(v.solved)?v.solved.filter(s=>typeof s==='string'&&/^\d+-\d+$/.test(s)):[],own,folders,scores,src:-1,serial:folders.reduce((n,f)=>Math.min(n,f.id),-1),night:!!v.night,rev:!!v.rev,af:range(v.af,0,6,2),rf:range(v.rf,0,6,0),as:range(v.as,34,96,64),rs:range(v.rs,20,48,30)}
+state={autoVoice:v.autoVoice===true,verbSolved:Array.isArray(v.verbSolved)?v.verbSolved.filter(x=>typeof x==='string'&&/^\d+-\d+$/.test(x)):[],checks:v.checks&&typeof v.checks==='object'&&!Array.isArray(v.checks)?v.checks:{},passed:units.filter(u=>Array.isArray(v.passed)&&v.passed.includes(u.n)).map(u=>u.n),solved:Array.isArray(v.solved)?v.solved.filter(s=>typeof s==='string'&&/^\d+-\d+$/.test(s)):[],own,folders,scores,src:-1,serial:folders.reduce((n,f)=>Math.min(n,f.id),-1),night:!!v.night,rev:!!v.rev,af:range(v.af,0,6,2),rf:range(v.rf,0,6,0),as:range(v.as,34,96,64),rs:range(v.rs,20,48,30)}
 }catch{alert('Файл не распознан. Выбери копию JSON из Гъараба.');return}
 if(!confirm('Заменить текущие книги и прогресс данными из копии? Книг — '+state.folders.length+', карточек — '+state.own.length+'.'))return
 const created=[]
@@ -1007,7 +1060,7 @@ try{
 }catch{created.forEach(dropClip);alert('Не удалось записать копию. Данные не изменены.');return}
 d.own.forEach(w=>dropClip(w.voice));d=state;prepareGuide();initReviews();save();lesson=0;dlg.close();go(2);note('Копия восстановлена')
 }
-const release='19'
+const release='20'
 const hosted=false
 let registration,available=false,busy=false,updateText='',offlineInfo='Данные хранятся на устройстве'
 function paintUpdate(){
@@ -1018,13 +1071,14 @@ function paintUpdate(){
  info.textContent=updateText||(available?'Есть новая версия':offlineInfo)
 }
 function settings(){
+ stopClip()
  const controls=(k,title,min,max)=>`<section class="typeBlock">
  <div class="row between"><b>${title}</b><output id="${k}Size">${d[k+'s']} пкс</output></div>
  <select aria-label="${title} шрифт" data-key="${k}f">${fontLists[k].map(([label],i)=>'<option value="'+i+'" '+(i===d[k+'f']?'selected':'')+'>'+label+'</option>').join('')}</select>
  <input aria-label="${title} размер" type="range" min="${min}" max="${max}" value="${d[k+'s']}" data-key="${k}s">
  <div class="sample"><div ${k==='a'?'class="ar" lang="ar">كِتَابٌ':'class="ru">Книга'}</div></div></section>`
  const updates=hosted?`<div class="updateRow"><button class="primary" id="updateApp">Проверить и обновить</button><small id="updateStatus" role="status"></small></div>`:'<small>Офлайн-файл · Версия '+release+'</small>'
- modal('Настройки',updates+controls('a','Арабский',34,96)+controls('r','Русский',20,48)+btn('Готово','dlg.close()','primary')+
+ modal('Настройки',updates+soundSettings()+controls('a','Арабский',34,96)+controls('r','Русский',20,48)+btn('Готово','dlg.close()','primary')+
  '<details><summary>Резервная копия и перенос</summary><div class="stack">'+
  btn('Сохранить копию','backup()')+btn('Загрузить копию','chooseBackup()')+
  '<input hidden type="file" id="restore" accept=".json,application/json" onchange="restoreFile(this)"><small>Копия включает все книги, карточки, голосовые записи, даты повторений и настройки.</small>'+
@@ -1118,7 +1172,7 @@ function toggleActions(row,open=!row.classList.contains('revealed')){
  const prev=$('.wordSwipe.revealed')
  if(prev&&prev!==row)toggleActions(prev,false)
  row.classList.toggle('revealed',open)
- row.querySelector('.moreWord').setAttribute('aria-expanded',String(open))
+ row.querySelector('.wordFace').setAttribute('aria-expanded',String(open))
  row.querySelector('.wordActions').inert=!open
 }
 function bindSwipes(root){
@@ -1159,12 +1213,13 @@ function bindSwipes(root){
   if(Date.now()<ignoreUntil&&e.target.closest('.wordFace'))return
   const row=e.target.closest('.wordSwipe')
   if(!row)return
-  if(e.target.closest('.moreWord'))toggleActions(row)
-  else if(e.target.closest('.wordFace'))toggleActions(row,false)
+  if(e.target.closest('.wordFace'))toggleActions(row,false)
  }
  root.onkeydown=e=>{
   const row=e.target.closest('.wordSwipe')
-  if(row&&e.key==='Escape'){toggleActions(row,false);row.querySelector('.moreWord').focus()}
+  if(!row)return
+  if(e.key==='ArrowLeft'){e.preventDefault();toggleActions(row,true);row.querySelector('.editWord').focus()}
+  if(e.key==='Escape'||e.key==='ArrowRight'){toggleActions(row,false);row.querySelector('.wordFace').focus()}
  }
 }
 function dictionary(){
@@ -1175,7 +1230,7 @@ function dictionary(){
   train.hidden=!active.length&&!reviews
   train.textContent=reviews?'Тренироваться · из изученных '+reviews:'Тренироваться'
  }
- root.innerHTML='<small>В тренировке · '+a.length+(a.length?' &nbsp; Смахни влево или нажми •••':'')+'</small>'+a.map(w=>`<div class="wordSwipe"><div class="row item wordFace"><div><div class="ru">${esc(w.r)}</div><small>${w.lesson?'Урок '+w.lesson:nameOf(w.p)} · ${levels[level(w)]}</small></div><div lang="ar">${esc(w.a)}</div>${voiceButton(w)}<button class="icon moreWord" aria-label="Действия со словом ${esc(w.r)}" aria-expanded="false">•••</button></div><div class="wordActions" inert><button class="editWord" onclick="editWord('${w.id}')">Изменить</button><button class="learnWord" onclick="markLearned('${w.id}')">Изучено</button>${icon('trash','Удалить','remove(\''+w.id+'\')')}</div></div>`).join('')+(a.length?'':active.length?'<p>Ничего не найдено</p>':pool().length?'<p>Все слова отмечены как изученные.</p>':'<p>Слов пока нет</p>')+brainButton()
+ root.innerHTML='<small>В тренировке · '+a.length+(a.length?' &nbsp; Смахни слово влево':'')+'</small>'+a.map(w=>`<div class="wordSwipe"><div class="row item wordFace" tabindex="0" role="group" aria-expanded="false" aria-label="Действия со словом ${esc(w.r)}" aria-keyshortcuts="ArrowLeft"><div><div class="ru">${esc(w.r)}</div><small>${w.lesson?'Урок '+w.lesson:nameOf(w.p)} · ${levels[level(w)]}</small></div><div lang="ar">${esc(w.a)}</div>${voiceButton(w)}</div><div class="wordActions" inert><button class="editWord" onclick="editWord('${w.id}')">Изменить</button><button class="learnWord" onclick="markLearned('${w.id}')">Изучено</button>${icon('trash','Удалить','remove(\''+w.id+'\')')}</div></div>`).join('')+(a.length?'':active.length?'<p>Ничего не найдено</p>':pool().length?'<p>Все слова отмечены как изученные.</p>':'<p>Слов пока нет</p>')+brainButton()
  bindSwipes(root)
 }
 function folderForm(id=0){
@@ -1237,6 +1292,7 @@ if(tab===1){main.innerHTML+='<div class="box stack">'+(d.src<0&&!lesson?'<div cl
 main.innerHTML+='<div id="practice" style="margin-top:16px"></div>'
 if(!cur)next();else practice()}
 function startManual(){
+ if(d.autoVoice)unlockSound()
  manual=true;cardQueue=shuffle(trainingWords());spelling=[];next()
 }
 function next(){
@@ -1252,7 +1308,7 @@ function next(){
   const a=plain(cur.a)
   tiles=shuffle([...a,...shuffle([...'ابتجحدرسعقلمنوه']).filter(l=>!a.includes(l)).slice(0,3)])
  }
- practice()
+ practice();autoVoice()
 }
 function later(n){let t=new Date()
 if(n<=5)return +t+[0,1,24,72,168,336][n]*3600000
@@ -1323,7 +1379,7 @@ function directionButton(){
 }
 function switchDirection(){
  d.rev=!d.rev;show=false;save()
- if(tab===0)practice();else draw()
+ if(tab===0){if(d.autoVoice)unlockSound();practice();autoVoice()}else draw()
 }
 function practice(){let a=pool(),wait=a.filter(readyWord),n=a.filter(done).length
 let top='<div class="row between"><small class="row">'+ic(mode?'letters':'cards')+(mode?'По буквам · осталось '+(spelling.length+1):manual?'Свободная практика':cur?cur.learned?'Изучено · 2 месяца':levels[level(cur)]:'Тренировка')+'</small>'+(!mode&&cur&&result===null?directionButton():'' )+'</div>'

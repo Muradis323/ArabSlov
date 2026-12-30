@@ -171,7 +171,7 @@ main{margin-bottom:calc(108px + env(safe-area-inset-bottom))}
 #rows,.wordSwipe,.knownRow{min-width:0}
 .wordSwipe{overflow:hidden;position:relative;--reveal:156px;border-bottom:1px solid var(--line)}
 .wordFace{position:relative;z-index:1;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;background:var(--paper);border:0;transition:transform .19s ease;gap:8px}
-.wordFace .moreWord{min-width:40px;padding:8px 4px;min-height:44px;letter-spacing:1px}
+
 .wordSwipe.revealed .wordFace{transform:translateX(calc(-1 * var(--reveal)))}
 .wordActions{position:absolute;inset:5px 0 5px auto;width:var(--reveal);display:flex;gap:4px}
 .wordActions button{padding:7px;border:0}
