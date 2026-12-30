@@ -259,3 +259,21 @@ dialog::backdrop{background:#13231870}
 .voicePanel audio{width:100%;min-width:0;max-height:54px}
 .voicePanel button{min-height:44px}
 .voicePanel small:empty{display:none}
+
+.miniBook:not(.photo){display:grid;place-items:center;color:#f1d59d;background-image:linear-gradient(90deg,#0002,transparent 11%,#fff1 14%,transparent 18%)}
+.miniBook svg{width:46%;height:auto;filter:drop-shadow(0 1px 1px #0005)}
+.gilt i svg{width:21cqw;height:21cqw}
+.bookPreview{display:grid;grid-template-columns:66px minmax(0,1fr);align-items:center;gap:18px;padding:3px}
+.coverGrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+.coverGrid button{min-height:44px;padding:0;border-radius:10px;color:var(--hot)}
+[data-cover][aria-pressed=true]{outline:2px solid var(--hot);outline-offset:1px}
+[data-cover=mark][aria-pressed=true]{background:var(--wash)}
+[data-cover=tone] svg{color:#fff7eb;visibility:hidden}
+[data-cover=tone][aria-pressed=true] svg{visibility:visible}
+.entryTabs{margin:0}
+.entryTabs button{min-height:42px}
+#singleFields textarea{font-size:17px;padding:9px 12px;line-height:1.45}
+#singleFields #singleAr{font-size:26px;font-family:var(--af);line-height:1.55}
+#bulkText{font-size:16px}
+#count{color:var(--hot)}
+@media(max-width:365px){.coverGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}

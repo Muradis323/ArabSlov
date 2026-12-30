@@ -31,7 +31,7 @@ let d={own:[],removed:[],scores:{},src:0,af:2,rf:0,as:64,rs:30,night:false,rev:f
 d.folders??=[{id:-1,title:'Мои слова'}]
 d.serial??=-1
 d.src=-1
-const tones=['#24252a','#243850','#253e34','#57313a','#48344d','#503e31','#2b4449','#39374d','#564c33','#364339']
+const tones=['#24252a','#243850','#253e34','#57313a','#48344d','#503e31','#2b4449','#39374d','#564c33','#364339','#213e38','#86462f']
 function bindBook(f){
 let options=tones.filter(t=>!d.folders.some(x=>x.tone===t))
 if(!options.length)options=tones.filter(t=>t!==d.folders.at(-1)?.tone)
@@ -60,7 +60,7 @@ for(const w of rows){
  if(!groups.has(n))groups.set(n,[])
  groups.get(n).push(w)
 }
-return btn('Курсы','go(2)','crumb','folder')+'<h1 style="font-size:clamp(22px,5vw,30px);overflow-wrap:anywhere">'+esc(f.title)+'</h1>'+'<section class="box stack"><div class="row between"><b>Карточек — '+rows.length+'</b></div><small>Заверши урок, чтобы открыть его слова и фразы в нижнем меню.</small><input type="search" placeholder="Номер урока или слово" oninput="filterLessons(this.value)"></section><div id="lessons">'+[...groups.keys()].sort((a,b)=>a-b).map(n=>{
+return btn('Курсы','go(2)','crumb','folder')+'<h1 style="font-size:clamp(22px,5vw,30px);overflow-wrap:anywhere">'+esc(f.title)+'</h1>'+'<section class="box stack"><div class="row between"><b>Карточек — '+rows.length+'</b>'+btn('Обложка','folderForm('+f.id+')','icon','book')+'</div><small>Заверши урок, чтобы открыть его слова и фразы в нижнем меню.</small><input type="search" placeholder="Номер урока или слово" oninput="filterLessons(this.value)"></section><div id="lessons">'+[...groups.keys()].sort((a,b)=>a-b).map(n=>{
 const a=groups.get(n),k=a.filter(done).length
 return '<section class="box '+(f.finished?.includes(n)?'ok':'')+'" data-n="'+n+'"><div class="row between"><div><h2>'+(n?'Урок '+n:'Дополнения')+'</h2><small>Усвоено '+k+' из '+a.length+(f.partial?.includes(n)?' · Неполный урок':'')+'</small></div><div class="row">'+btn('Открыть','readImported('+n+')')+(f.finished?.includes(n)?'✓ Пройден':btn('Проверка','importedCheck('+n+')','primary'))+'</div></div><progress value="'+k+'" max="'+a.length+'"></progress></section>'
 }).join('')+'</div><p id="noLesson" hidden>Ничего не найдено</p>'
@@ -81,7 +81,7 @@ const prev=d
 if([guideName,textbook.title].includes(book.title))throw Error()
 const old=d.folders.find(x=>x.course&&x.title===book.title)
 const p=old?.id??(d.serial-1)
-const f={id:p,title:book.title,course:true,finished:old?.finished||[],solved:old?.solved||[],sentences:readLines(book.sentences??old?.sentences),tone:old?.tone||'#213e38',partial:Array.isArray(book.partial)?book.partial.filter(Number.isInteger):[]}
+const f={id:p,title:book.title,course:true,finished:old?.finished||[],solved:old?.solved||[],sentences:readLines(book.sentences??old?.sentences),mark:old?.mark,tone:old?.tone||'#213e38',partial:Array.isArray(book.partial)?book.partial.filter(Number.isInteger):[]}
 const own=[...d.own]
 const seen=new Set(own.filter(w=>w.p===p).map(w=>[w.lesson,...(w.original||[w.a,w.r])].join('|')))
 for(const [index,list] of book.lessons.entries()){
@@ -387,7 +387,7 @@ voices=raw.voices||{}
 const ids=new Set(),books=new Set(),scores={}
 const folders=v.folders.map(f=>{
 if(!Number.isSafeInteger(f.id)||f.id>=0||books.has(f.id)||typeof f.title!=='string'||!f.title.trim()||!tones.includes(f.tone)&&f.tone!=='#213e38')throw Error()
-books.add(f.id);return {id:f.id,finished:Array.isArray(f.finished)?f.finished.filter(Number.isInteger):undefined,solved:Array.isArray(f.solved)?f.solved.filter(x=>typeof x==="string"):[],sentences:readLines(f.sentences),title:f.title,tone:f.tone,course:f.course===true,guide:f.guide===true&&f.course===true&&f.title===guideName,partial:Array.isArray(f.partial)?f.partial.filter(Number.isInteger):[]}
+books.add(f.id);return {id:f.id,finished:Array.isArray(f.finished)?f.finished.filter(Number.isInteger):undefined,solved:Array.isArray(f.solved)?f.solved.filter(x=>typeof x==="string"):[],sentences:readLines(f.sentences),title:f.title,tone:f.tone,mark:validMark(f.mark)?f.mark:-1,course:f.course===true,guide:f.guide===true&&f.course===true&&f.title===guideName,partial:Array.isArray(f.partial)?f.partial.filter(Number.isInteger):[]}
 })
 if(!books.has(-1))throw Error()
 const own=v.own.map(w=>{
@@ -415,7 +415,7 @@ try{
 }catch{created.forEach(dropClip);alert('Не удалось записать копию. Данные не изменены.');return}
 d.own.forEach(w=>dropClip(w.voice));d=state;prepareGuide();initReviews();save();lesson=0;dlg.close();go(2);note('Копия восстановлена')
 }
-const release='20'
+const release='21'
 const hosted=/^https?:$/.test(location.protocol)
 let registration,available=false,busy=false,updateText='',offlineInfo='Данные хранятся на устройстве'
 function paintUpdate(){
@@ -451,39 +451,75 @@ function settings(){
  }
  if(hosted){$('#updateApp').onclick=updateApp;paintUpdate()}
 }
-function add(){addList()}
 function pickCourse(){document.getElementById('courseInput').click()}
-function addList(){
-modal('Добавить списком','<label class="stack">Книга<select id="target" onchange="previewList()">'+d.folders.filter(f=>!f.course).map(f=>'<option value="'+f.id+'" '+(f.id===d.src?'selected':'')+'>'+esc(f.title)+'</option>').join('')+'</select></label><small>Вставь список по одной паре на строку. Подойдут тире и дефис.</small><textarea rows="7" aria-label="Список слов" oninput="previewList()" placeholder="Книга — كِتَابٌ&#10;Дом — بَيْتٌ&#10;Окно — نَافِذَةٌ"></textarea><small id="count" role="status"></small><div id="error" role="alert"></div><button id="submitList" class="primary" onclick="submitWords()">Создать карточки</button>')
-previewList();$('textarea').focus()
+function add(){
+ const options=d.folders.filter(f=>!f.course).map(f=>'<option value="'+f.id+'" '+(f.id===d.src?'selected':'')+'>'+esc(f.title)+'</option>').join('')
+ modal('Добавить карточку',`<label class="typeBlock">Словарь<select id="target" onchange="previewList()">${options}</select></label>
+ <div class="modes entryTabs"><button id="oneTab" onclick="entryMode(false)">По одной</button><button id="listTab" onclick="entryMode(true)">Списком</button></div>
+ <div class="stack" id="singleFields">
+ <label class="editLabel">Русский<textarea id="singleRu" rows="2" lang="ru" enterkeyhint="next" placeholder="Слово или предложение" oninput="previewList()"></textarea></label>
+ <label class="editLabel">Арабский<textarea id="singleAr" rows="2" lang="ar" dir="rtl" enterkeyhint="done" placeholder="كَلِمَةٌ أَوْ جُمْلَةٌ" oninput="previewList()"></textarea></label>
+ </div>
+ <div id="bulkFields" class="stack"><small>По одной паре на строку. Подойдут тире и дефис.</small><textarea rows="6" id="bulkText" aria-label="Список слов" oninput="previewList()" placeholder="Книга — كِتَابٌ&#10;Дом — بَيْتٌ"></textarea></div>
+ <small id="count" role="status"></small><small id="error" role="alert"></small>
+ <button id="submitList" class="primary" onclick="submitWords()">Сохранить</button>
+ <button id="saveAnother" onclick="submitWords(true)">Сохранить и добавить ещё</button>`)
+ $('#singleRu').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&!e.shiftKey){e.preventDefault();$('#singleAr').focus()}}
+ $('#singleAr').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&!e.shiftKey){e.preventDefault();submitWords()}}
+ entryMode(false)
+}
+function entryMode(bulk){
+ $('#singleFields').hidden=bulk
+ $('#bulkFields').hidden=!bulk
+ $('#saveAnother').hidden=bulk
+ for(const [id,on] of [['#oneTab',!bulk],['#listTab',bulk]]){
+  $(id).classList.toggle('on',on);$(id).setAttribute('aria-pressed',String(on))
+ }
+ $('#submitList').textContent=bulk?'Создать карточки':'Сохранить'
+ previewList()
+ $(bulk?'#bulkText':'#singleRu').focus()
 }
 function previewList(){
-const target=+$('#target').value,rows=$('textarea').value.split(/\r?\n/)
+const target=+$('#target').value,bulk=$('#singleFields').hidden
 const key=w=>w.r.toLowerCase()+'|'+clean(w.a)
 const seen=new Set(pool(target).map(key)),bad=[],out=[]
 let skipped=0
-rows.forEach((s,i)=>{
-s=s.replace(/[\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069]/g,'').trim()
-if(!s)return
-s=s.replace(/^(?:[•*–—-]|\d+[.)])\s+/,'')
-let m=s.match(/^(.+?)\s*[-‐‑‒–—−]\s*([\p{Script=Arabic}\p{M}\sـ]+)$/u)
-if(!m||!/[а-яё]/i.test(m[1])||!/[ء-ي]/.test(clean(m[2])))return bad.push(i+1)
-let w={a:m[2].trim().replace(/\s+/g,' '),r:capital(m[1].trim().replace(/\s+/g,' ')),p:target}
-if(seen.has(key(w))){skipped++;return}
-out.push(w);seen.add(key(w))
+const tidy=s=>s.replace(/[\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069]/g,'').trim().replace(/\s+/g,' ')
+function pair(ru,ar,i){
+ const w={a:tidy(ar),r:capital(tidy(ru)),p:target}
+ if(!/[а-яё]/i.test(w.r)||!/[ء-ي]/.test(clean(w.a)))return bad.push(i)
+ if(seen.has(key(w))){skipped++;return}
+ out.push(w);seen.add(key(w))
+}
+if(bulk)$('#bulkText').value.split(/\r?\n/).forEach((row,i)=>{
+ const s=tidy(row).replace(/^(?:[•*–—-]|\d+[.)])\s+/,'')
+ if(!s)return
+ const m=s.match(/^(.+?)\s*[-‐‑‒–—−]\s*([\p{Script=Arabic}\p{M}\p{P}\d\sـ]+)$/u)
+ if(!m)return bad.push(i+1)
+ pair(m[1],m[2],i+1)
 })
-$('#count').textContent='Новых карточек — '+out.length+(skipped?' · Повторов — '+skipped:'')
-$('#error').textContent=bad.length?'Проверь строки № '+bad.join(', ')+'. Формат «русское слово — арабское слово».':''
+else if($('#singleRu').value.trim()&&$('#singleAr').value.trim())pair($('#singleRu').value,$('#singleAr').value,1)
+$('#count').hidden=!bulk&&!skipped
+$('#count').textContent=bulk?'Новых карточек — '+out.length+(skipped?' · Повторов — '+skipped:''):skipped?'Такая карточка уже есть в этом словаре.':''
+$('#error').textContent=bad.length?(bulk?'Проверь строки № '+bad.join(', ')+'. Формат «русское слово — арабское слово».':'Сверху нужен русский текст, снизу — арабский.'):''
 $('#error').hidden=!bad.length
-$('#submitList').disabled=!!bad.length||!out.length
+$('#saveAnother').disabled=$('#submitList').disabled=!!bad.length||!out.length
 return {target,out,bad}
 }
-function submitWords(){
+function submitWords(again=false){
 const {target,out,bad}=previewList()
-if(bad.length||!out.length)return
-let prev=d.own
+if(bad.length||!out.length||folder(target)?.course||!folder(target))return
+const prev=d.own
 d.own=prev.concat(out.map(w=>({...w,id:makeId()})))
-try{localStorage.setItem('arabus1',JSON.stringify(d))}catch{d.own=prev;$('#error').hidden=false;$('#error').textContent='Не удалось сохранить список. Проверь свободное место в браузере.';return}
+try{localStorage.setItem('arabus1',JSON.stringify(d))}catch{d.own=prev;$('#error').hidden=false;$('#error').textContent='Не удалось сохранить. Проверь свободное место на устройстве.';return}
+if(again){
+ $('#singleRu').value=$('#singleAr').value=''
+ previewList()
+ $('#count').hidden=false;$('#count').textContent='Карточка сохранена'
+ if(tab===1||tab===4)draw()
+ $('#singleRu').focus()
+ return
+}
 source(target,1);note('Добавлено карточек — '+out.length)
 }
 function remove(id){let w=d.own.find(w=>w.id===id);modal('Удалить карточку?','<center><div class="ar">'+esc(w.a)+'</div>'+esc(w.r)+'</center><small>Прогресс по этому слову тоже удалится.</small>'+btn('Удалить','erase(\''+id+'\')','primary')+btn('Отмена','dlg.close()'))}
@@ -588,17 +624,55 @@ function dictionary(){
  root.innerHTML='<small>В тренировке · '+a.length+(a.length?' &nbsp; Смахни слово влево':'')+'</small>'+a.map(w=>`<div class="wordSwipe"><div class="row item wordFace" tabindex="0" role="group" aria-expanded="false" aria-label="Действия со словом ${esc(w.r)}" aria-keyshortcuts="ArrowLeft"><div><div class="ru">${esc(w.r)}</div><small>${w.lesson?'Урок '+w.lesson:nameOf(w.p)} · ${levels[level(w)]}</small></div><div lang="ar">${esc(w.a)}</div>${voiceButton(w)}</div><div class="wordActions" inert><button class="editWord" onclick="editWord('${w.id}')">Изменить</button><button class="learnWord" onclick="markLearned('${w.id}')">Изучено</button>${icon('trash','Удалить','remove(\''+w.id+'\')')}</div></div>`).join('')+(a.length?'':active.length?'<p>Ничего не найдено</p>':pool().length?'<p>Все слова отмечены как изученные.</p>':'<p>Слов пока нет</p>')+brainButton()
  bindSwipes(root)
 }
+const emblems=[
+ ['Звезда','M12 2l2.9 6.4 7.1.8-5.3 4.9 1.5 7-6.2-3.6-6.2 3.6 1.5-7L2 9.2l7.1-.8Z'],
+ ['Книга',paths.book],['Полумесяц',paths.moon],
+ ['Дом','M2 11l10-9 10 9M5 9v12h14V9M10 21v-7h4v7'],
+ ['Чашка','M3 9h14v6a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM17 10h2a3 3 0 0 1 0 6h-2M6 3v3m4-4v4m4-3v3'],
+ ['Разговор','M3 4h18v13H10l-6 4v-4H3ZM7 9h10m-10 4h6'],
+ ['Путешествия','M10 10V4a2 2 0 0 1 4 0v6l8 5v2l-8-2v4l2 2v1l-4-1-4 1v-1l2-2v-4l-8 2v-2Z'],
+ ['Работа','M3 7h18v14H3ZM8 7V3h8v4M3 12q9 5 18 0M12 13v3'],
+ ['Солнце',paths.sun],['Время',paths.clock],
+ ['Лист','M20 3C10 7 3 4 4 15a6 6 0 0 0 8 4c7-2 8-10 8-16ZM3 22l12-12'],
+ ['Сердце','M12 21 3 12C-2 5 7 0 12 7c5-7 14-2 9 5Z']
+]
+const toneNames=['Графит','Тёмно-синий','Хвойный','Бордовый','Сливовый','Шоколадный','Морская волна','Индиго','Оливковый','Мох','Изумрудный','Терракотовый']
+const validMark=m=>Number.isInteger(m)&&m>=0&&m<emblems.length
+function coverSymbol(m){
+ if(!validMark(m))return ''
+ return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="'+emblems[m][1]+'"/></svg>'
+}
+let coverDraft
+function chooseCover(field,value){
+ coverDraft[field]=value
+ $('#coverPreview').style.backgroundColor=coverDraft.tone
+ $('#coverPreview').innerHTML=coverSymbol(coverDraft.mark)
+ for(const el of dlg.querySelectorAll('[data-cover]'))el.setAttribute('aria-pressed',String(el.value===String(coverDraft[el.dataset.cover])))
+}
 function folderForm(id=0){
-let f=d.folders.find(x=>x.id===id)
-modal(id?'Переименовать':'Новая коллекция','<label class="stack">Название<input id="title" maxlength="70" placeholder="Например, В путешествии" value="'+esc(f?.title||'')+'"></label><small id="error" role="alert"></small>'+btn(id?'Сохранить':'Создать','saveFolder('+id+')','primary'))
-$('#title').focus();$('#title').onkeydown=e=>{if(e.key==='Enter')saveFolder(id)}
+ const f=folder(id)
+ if(id&&(!f||f.guide))return
+ coverDraft={tone:f?.tone||bindBook({}).tone,mark:validMark(f?.mark)?f.mark:(id?-1:0)}
+ const palette=tones.map((tone,i)=>`<button data-cover="tone" value="${tone}" aria-label="${toneNames[i]}" onclick="chooseCover('tone',this.value)" style="background:${tone}">${ic('check')}</button>`).join('')
+ const marks=emblems.map(([label],i)=>`<button data-cover="mark" value="${i}" aria-label="${label}" onclick="chooseCover('mark',${i})">${coverSymbol(i)}</button>`).join('')
+ modal(id?'Оформление книги':'Новый словарь',`<div class="bookPreview"><span class="miniBook" id="coverPreview"></span><label class="editLabel">Название<input id="title" maxlength="70" placeholder="В путешествии" value="${esc(f?.title||'')}" ${f?.course?'readonly':''}></label></div>
+ <b>Цвет обложки</b><div class="coverGrid">${palette}</div>
+ <b>Значок</b><div class="coverGrid">${marks}</div>
+ <button data-cover="mark" value="-1" onclick="chooseCover('mark',-1)">Без значка</button>
+ <small id="error" role="alert" hidden></small>${btn(id?'Сохранить':'Создать','saveFolder('+id+')','primary')}`)
+ chooseCover('tone',coverDraft.tone)
+ dlg.scrollTop=0
+ $('#title').onkeydown=e=>{if(e.key==='Enter')saveFolder(id)}
 }
 function saveFolder(id){
-let title=$('#title').value.trim()
-if(!title||d.folders.some(f=>f.id!==id&&f.title.toLowerCase()===title.toLowerCase())){$('#error').textContent=title?'Такое название уже есть':'Введи название';return}
-if(id)d.folders.find(f=>f.id===id).title=title
-else d.folders.push(bindBook({id:id=--d.serial,title}))
-source(id,1)
+ const f=folder(id),title=f?.course?f.title:$('#title').value.trim()
+ if(!title||d.folders.some(x=>x.id!==id&&x.title.toLowerCase()===title.toLowerCase())){
+  $('#error').hidden=false;$('#error').textContent=title?'Такое название уже есть':'Введи название';return
+ }
+ if(f)Object.assign(f,{title,...coverDraft})
+ else d.folders.push({id:id=--d.serial,title,...coverDraft})
+ if(f&&tab===3){save();dlg.close();draw();return}
+ source(id,1)
 }
 function deleteFolder(id){
 modal('Удалить коллекцию?','<p>«'+nameOf(id)+'» · Карточек — '+pool(id).length+'. Удалятся все её слова и прогресс.</p>'+btn('Удалить коллекцию','eraseFolder('+id+')','bad')+btn('Отмена','dlg.close()'))
@@ -622,7 +696,7 @@ setTimeout(enter,440)
 function volume(f){
 const id=f.id,title=nameOf(id)
 if(f.guide)return `<button class="volume" onclick="openBook(this,${id})"><span class="slot"><span class="tome" style="--cloth:#8a1725"><span class="binding photo"></span></span></span><strong>Учебник арабского языка</strong><small>Курс · Первый год обучения</small><small>Пройдено ${d.passed.length} из ${units.length}</small><progress value="${d.passed.length}" max="${units.length}"></progress></button>`
-let decoration='<span class="gilt"><i>✧</i><b style="font-size:'+ (f.title.length>35?'7':f.title.length>18?'9':'12')+'cqw">'+title+'</b><i>✧</i></span>'
+let decoration='<span class="gilt"><i>'+(coverSymbol(f.mark)||'✧')+'</i><b style="font-size:'+ (f.title.length>35?'7':f.title.length>18?'9':'12')+'cqw">'+title+'</b><i>✧</i></span>'
 return '<button class="volume" onclick="openBook(this,'+id+')"><span class="slot"><span class="tome" style="--cloth:'+(f?.tone||'#14372c')+'"><span class="binding cloth">'+decoration+'</span></span></span><strong>'+title+'</strong>'+(f.course?'<small>'+new Set(d.own.filter(w=>w.p===id).map(w=>w.lesson)).size+' уроков</small>':'')+summary(id)+'</button>'
 }
 function home(){
@@ -643,7 +717,7 @@ if(tab===3){main.innerHTML=folder()?.guide?renderGuide():view==='study'&&stage==
 main.innerHTML=(tab===0?btn('К словарю','go(1)','crumb','cards'):btn('Словари','go(4)','crumb','cards'))+'<div class="row between"><h1>'+['Тренировка','Словарь'][tab]+'</h1>'+btn((lesson?'Урок '+lesson:nameOf(d.src))+ic('down'),'sources()','source','book')+'</div>'
 if(folder()?.course&&!pool().length){main.innerHTML+='<div class="box stack">Пройди урок, чтобы добавить слова в словарь.'+btn('К урокам','showContents()','primary')+'</div>';return}
 if(tab===0&&pool().length&&!trainingWords().length&&!learnedWords().some(readyWord)&&cardQueue===null){main.innerHTML+='<div class="box">Все слова изучены.</div>'+brainButton();return}
-if(tab===1){main.innerHTML+='<div class="box stack">'+(d.src<0&&!lesson?'<div class="row between">'+(folder().course?'<b>Пройденные уроки</b>':btn('Переименовать','folderForm('+d.src+')','icon'))+(d.src< -1&&!folder().guide?icon('trash','Удалить коллекцию','deleteFolder('+d.src+')'):'')+'</div>':'')+(pool().length?directionButton()+'<button class="primary" id="trainWords" onclick="go(0)">Тренироваться</button>'+'<input type="search" placeholder="Поиск по словарю" value="'+esc(query)+'" oninput="query=this.value;dictionary()">':d.src<0?btn('Добавить списком','add()','primary','list'):'')+'<div id="rows"></div></div>';dictionary();return}
+if(tab===1){main.innerHTML+='<div class="box stack">'+(d.src<0&&!lesson?'<div class="row between">'+(folder().guide?'<b>Пройденные уроки</b>':btn(folder().course?'Обложка':'Название и обложка','folderForm('+d.src+')','icon','book'))+(d.src< -1&&!folder().guide?icon('trash','Удалить коллекцию','deleteFolder('+d.src+')'):'')+'</div>':'')+(pool().length?directionButton()+'<button class="primary" id="trainWords" onclick="go(0)">Тренироваться</button>'+'<input type="search" placeholder="Поиск по словарю" value="'+esc(query)+'" oninput="query=this.value;dictionary()">':d.src<0?btn('Добавить карточку','add()','primary','plus'):'')+'<div id="rows"></div></div>';dictionary();return}
 main.innerHTML+='<div id="practice" style="margin-top:16px"></div>'
 if(!cur)next();else practice()}
 function startManual(){

@@ -288,7 +288,7 @@ function sectionList(t){
   const count=practiceMode?lines.filter(l=>solvedFor(f).includes(l.id)).length:words.filter(done).length
   const title=f.guide?'Учебник арабского языка':esc(f.title)
   const caption=!f.course&&!total?'Добавить слова':total?(practiceMode?'Собрано фраз':'Усвоено слов')+' · '+count+' из '+total:practiceMode&&!f.guide&&!f.sentences?.some(a=>a.length)?'В курсе нет предложений':'Откроется после прохождения урока'
-  return `<button class="sectionBook" onclick="openSection(${f.id},${t})"><span class="miniBook ${f.guide?'photo':''}" style="background-color:${f.tone}"></span><span><strong>${title}</strong>${f.guide?'<small>Первый год обучения</small>':''}<small>${caption}</small>${total?'<progress max="'+total+'" value="'+count+'"></progress>':''}</span>${ic('down')}</button>`
+  return `<button class="sectionBook" onclick="openSection(${f.id},${t})"><span class="miniBook ${f.guide?'photo':''}" style="background-color:${f.tone}">${f.guide?'':coverSymbol(f.mark)}</span><span><strong>${title}</strong>${f.guide?'<small>Первый год обучения</small>':''}<small>${caption}</small>${total?'<progress max="'+total+'" value="'+count+'"></progress>':''}</span>${ic('down')}</button>`
  }).join('')
  return '<h1>'+(practiceMode?'Практика':'Словари')+'</h1><p class="muted">'+(practiceMode?'Собирай предложения и подбирай формы глаголов из пройденных уроков.':'Здесь собраны слова из всех пройденных уроков каждого курса.')+'</p><div class="sectionList">'+rows+'</div>'+(practiceMode?'':btn('Создать словарь','folderForm()','newDict','plus')+brainButton(true))
 }
