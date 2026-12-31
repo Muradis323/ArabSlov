@@ -743,7 +743,7 @@ const prev=d
 if([guideName,textbook.title].includes(book.title))throw Error()
 const old=d.folders.find(x=>x.course&&x.title===book.title)
 const p=old?.id??(d.serial-1)
-const f={id:p,title:book.title,course:true,finished:old?.finished||[],solved:old?.solved||[],sentences:readLines(book.sentences??old?.sentences),mark:old?.mark,tone:old?.tone||'#213e38',partial:Array.isArray(book.partial)?book.partial.filter(Number.isInteger):[]}
+const f={id:p,title:book.title,course:true,finished:old?.finished||[],solved:old?.solved||[],sentences:readLines(book.sentences??old?.sentences),rev:old?.rev===true,mark:old?.mark,tone:old?.tone||'#213e38',partial:Array.isArray(book.partial)?book.partial.filter(Number.isInteger):[]}
 const own=[...d.own]
 const seen=new Set(own.filter(w=>w.p===p).map(w=>[w.lesson,...(w.original||[w.a,w.r])].join('|')))
 for(const [index,list] of book.lessons.entries()){
@@ -774,8 +774,12 @@ function sentenceMode(f=folder()){return !!f&&!f.course&&f.phraseMode===true}
 let lap=0
 const trainingWords=()=>sentenceMode()?pool():pool().filter(w=>!w.learned)
 const nameOf=p=>esc(d.folders.find(f=>f.id===p)?.title||'Мои слова')
-const levels=['Новое','1 час','1 день','3 дня','7 дней','14 дней','1 месяц','3 месяца','6 месяцев','1 год']
-const level=w=>d.scores[w.id]?.n||0,due=w=>w.learned?w.reviewAt:(d.scores[w.id]?.at||0),done=w=>w.learned||level(w)>=5
+const levels=['Новое','1 минута','10 минут','1 час','5 часов','1 день','2 дня','3 дня','1 неделя','2 недели','1 месяц','2 месяца','3 месяца','4 месяца','5 месяцев','6 месяцев']
+const maxLevel=levels.length-1
+const intervalMinutes=[0,1,10,60,300,1440,2880,4320,10080,20160]
+const reviewLabel=n=>n===1?'1 минуту':n===8?'1 неделю':levels[n]
+function russianFirst(){return folder()?.rev===true}
+const level=w=>d.scores[w.id]?.n||0,due=w=>w.learned?w.reviewAt:(d.scores[w.id]?.at||0),done=w=>w.learned||level(w)>=9
 // Only a single Arabic word can ever become a letter exercise.
 function singleWord(w){
  return /^[ء-ي]+$/.test(clean(w.a))&&!/[.!?…؟]$/.test(w.r.trim())
@@ -787,13 +791,29 @@ function removePhraseSpelling(){
  for(const w of d.own)if(w.spell&&!canSpell(w))delete w.spell
 }
 function initReviews(){
+ // Convert the old hour-to-year scale once, including restored backups.
+ if(d.reviewScale!==2){
+  const mapping=[0,3,5,7,8,9,10,12,15,15]
+  for(const score of Object.values(d.scores)){
+   if(score.n===9&&score.at>Date.now())score.at=Math.max(Date.now(),monthsAhead(-6,new Date(score.at)))
+   score.n=mapping[score.n]??0
+  }
+  for(const w of d.own){
+   if(w.learned&&Number.isFinite(w.reviewAt)&&w.reviewAt>0){
+    w.reviewAt=Math.min(later(maxLevel),monthsAhead(4,new Date(w.reviewAt)))
+   }
+  }
+  d.reviewScale=2
+ }
+ for(const f of d.folders)if(typeof f.rev!=='boolean')f.rev=!!d.rev
+ delete d.rev
  for(const f of d.folders){
   if(f.course||typeof f.phraseMode==='boolean')continue
   const cards=d.own.filter(w=>w.p===f.id)
   if(cards.length)f.phraseMode=cards.every(w=>!singleWord(w))
  }
  removePhraseSpelling()
- for(const w of d.own)if(w.learned&&!Number.isFinite(w.reviewAt))w.reviewAt=monthsAhead(2)
+ for(const w of d.own)if(w.learned&&!Number.isFinite(w.reviewAt))w.reviewAt=later(maxLevel)
 }
 const readyWord=w=>w.spell||due(w)<=Date.now()
 const clean=s=>s.replace(/[\u0640\u064b-\u065f\u0670]/g,'').trim()
@@ -861,7 +881,7 @@ function soundSettings(){
 }
 function autoVoice(){
  stopClip()
- if(!d.autoVoice||tab!==0||mode||d.rev||!cur?.voice||document.hidden||dlg.open)return
+ if(!d.autoVoice||tab!==0||mode||russianFirst()||!cur?.voice||document.hidden||dlg.open)return
  playClip(cur.id,true)
 }
 function stopClip(){
@@ -1068,7 +1088,7 @@ voices=raw.voices||{}
 const ids=new Set(),books=new Set(),scores={}
 const folders=v.folders.map(f=>{
 if(!Number.isSafeInteger(f.id)||f.id>=0||books.has(f.id)||typeof f.title!=='string'||!f.title.trim()||!tones.includes(f.tone)&&f.tone!=='#213e38')throw Error()
-books.add(f.id);return {id:f.id,phraseMode:typeof f.phraseMode==='boolean'?f.phraseMode:undefined,finished:Array.isArray(f.finished)?f.finished.filter(Number.isInteger):undefined,solved:Array.isArray(f.solved)?f.solved.filter(x=>typeof x==="string"):[],sentences:readLines(f.sentences),title:f.title,tone:f.tone,mark:validMark(f.mark)?f.mark:-1,course:f.course===true,guide:f.guide===true&&f.course===true&&f.title===guideName,partial:Array.isArray(f.partial)?f.partial.filter(Number.isInteger):[]}
+books.add(f.id);return {id:f.id,rev:typeof f.rev==='boolean'?f.rev:!!v.rev,phraseMode:typeof f.phraseMode==='boolean'?f.phraseMode:undefined,finished:Array.isArray(f.finished)?f.finished.filter(Number.isInteger):undefined,solved:Array.isArray(f.solved)?f.solved.filter(x=>typeof x==="string"):[],sentences:readLines(f.sentences),title:f.title,tone:f.tone,mark:validMark(f.mark)?f.mark:-1,course:f.course===true,guide:f.guide===true&&f.course===true&&f.title===guideName,partial:Array.isArray(f.partial)?f.partial.filter(Number.isInteger):[]}
 })
 if(!books.has(-1))throw Error()
 const own=v.own.map(w=>{
@@ -1076,15 +1096,15 @@ if(!books.has(w.p)||typeof w.id!=='string'||!/^[a-f0-9-]{36}$/i.test(w.id)||ids.
 ids.add(w.id)
 const sc=v.scores[w.id]
 if(sc){
-if(!Number.isInteger(sc.n)||sc.n<0||sc.n>9||!Number.isFinite(sc.at)||sc.at<0||sc.at>8640000000000000)throw Error()
+if(!Number.isInteger(sc.n)||sc.n<0||sc.n>(v.reviewScale===2?maxLevel:9)||!Number.isFinite(sc.at)||sc.at<0||sc.at>8640000000000000)throw Error()
 scores[w.id]={n:sc.n,at:sc.at}
 }
 if(voices[w.id]!==undefined&&!validClip(voices[w.id]))throw Error()
 const original=Array.isArray(w.original)&&w.original.length===2&&w.original.every(x=>typeof x==='string')?{original:w.original}:{}
-return {id:w.id,p:w.p,...original,...(w.learned===true?{learned:true,reviewAt:Number.isFinite(w.reviewAt)&&w.reviewAt>=0&&w.reviewAt<=8640000000000000?w.reviewAt:monthsAhead(2)}:{}),...(w.spell===true?{spell:true}:{}),r:capital(w.r),a:w.a,lesson:Number.isInteger(w.lesson)?w.lesson:undefined}
+return {id:w.id,p:w.p,...original,...(w.learned===true?{learned:true,reviewAt:Number.isFinite(w.reviewAt)&&w.reviewAt>=0&&w.reviewAt<=8640000000000000?w.reviewAt:undefined}:{}),...(w.spell===true?{spell:true}:{}),r:capital(w.r),a:w.a,lesson:Number.isInteger(w.lesson)?w.lesson:undefined}
 })
 const range=(n,min,max,alt)=>Number.isInteger(n)&&n>=min&&n<=max?n:alt
-state={autoVoice:v.autoVoice===true,verbSolved:Array.isArray(v.verbSolved)?v.verbSolved.filter(x=>typeof x==='string'&&/^\d+-\d+$/.test(x)):[],checks:v.checks&&typeof v.checks==='object'&&!Array.isArray(v.checks)?v.checks:{},passed:units.filter(u=>Array.isArray(v.passed)&&v.passed.includes(u.n)).map(u=>u.n),solved:Array.isArray(v.solved)?v.solved.filter(s=>typeof s==='string'&&/^\d+-\d+$/.test(s)):[],own,folders,scores,src:-1,serial:folders.reduce((n,f)=>Math.min(n,f.id),-1),night:!!v.night,rev:!!v.rev,af:range(v.af,0,6,2),rf:range(v.rf,0,6,0),as:range(v.as,34,96,64),rs:range(v.rs,20,48,30)}
+state={reviewScale:v.reviewScale===2?2:1,autoVoice:v.autoVoice===true,verbSolved:Array.isArray(v.verbSolved)?v.verbSolved.filter(x=>typeof x==='string'&&/^\d+-\d+$/.test(x)):[],checks:v.checks&&typeof v.checks==='object'&&!Array.isArray(v.checks)?v.checks:{},passed:units.filter(u=>Array.isArray(v.passed)&&v.passed.includes(u.n)).map(u=>u.n),solved:Array.isArray(v.solved)?v.solved.filter(s=>typeof s==='string'&&/^\d+-\d+$/.test(s)):[],own,folders,scores,src:-1,serial:folders.reduce((n,f)=>Math.min(n,f.id),-1),night:!!v.night,rev:!!v.rev,af:range(v.af,0,6,2),rf:range(v.rf,0,6,0),as:range(v.as,34,96,64),rs:range(v.rs,20,48,30)}
 }catch{alert('Файл не распознан. Выбери копию JSON из Гъараба.');return}
 if(!confirm('Заменить текущие книги и прогресс данными из копии? Книг — '+state.folders.length+', карточек — '+state.own.length+'.'))return
 const created=[]
@@ -1096,7 +1116,7 @@ try{
 }catch{created.forEach(dropClip);alert('Не удалось записать копию. Данные не изменены.');return}
 d.own.forEach(w=>dropClip(w.voice));d=state;prepareGuide();initReviews();save();lesson=0;dlg.close();go(2);note('Копия восстановлена')
 }
-const release='24'
+const release='25'
 const cardDelay=known=>known?775:1825
 const hosted=false
 let registration,available=false,busy=false,updateText='',offlineInfo='Данные хранятся на устройстве'
@@ -1216,7 +1236,7 @@ function brainButton(all=false){
  return `<div class="brainSpace"><button class="brain" onclick="showLearned(${all})"><span aria-hidden="true">🧠</span>Изучено <b>${count}</b></button></div>`
 }
 function showLearned(all=false){
- modal('Изученные слова','<small>'+(all?'Все словари':nameOf(d.src))+(all?'':sentenceMode()?' · Все предложения идут по кругу':' · Повтор раз в два месяца')+'</small><input type="search" aria-label="Поиск по изученным словам" placeholder="Поиск по изученным словам" id="learnedQuery"><div id="learnedRows"></div>')
+ modal('Изученные слова','<small>'+(all?'Все словари':nameOf(d.src))+(all?'':sentenceMode()?' · Все предложения идут по кругу':' · Повтор раз в полгода')+'</small><input type="search" aria-label="Поиск по изученным словам" placeholder="Поиск по изученным словам" id="learnedQuery"><div id="learnedRows"></div>')
  dlg.scrollTop=0
  $('#learnedQuery').oninput=()=>renderLearned(all)
  renderLearned(all)
@@ -1240,7 +1260,7 @@ function markLearned(id){
  const w=pool().find(w=>w.id===id)
  if(!w)return
  if(w.learned){if(sentenceMode())restoreWord(id,false);return}
- w.learned=true;w.reviewAt=monthsAhead(2);delete w.spell;save();dictionary()
+ w.learned=true;w.reviewAt=later(maxLevel);delete w.spell;save();dictionary()
 }
 function toggleActions(row,open=!row.classList.contains('revealed')){
  const prev=$('.wordSwipe.revealed')
@@ -1449,9 +1469,9 @@ function next(){
  }
  practice();autoVoice()
 }
-function later(n){let t=new Date()
-if(n<=5)return +t+[0,1,24,72,168,336][n]*3600000
-return monthsAhead([1,3,6,12][n-6],t)}
+function later(n,t=new Date()){
+ return n<intervalMinutes.length?+t+intervalMinutes[n]*60000:monthsAhead(n-intervalMinutes.length+1,new Date(t))
+}
 function monthsAhead(count,t=new Date()){
 let day=t.getDate();t.setDate(1);t.setMonth(t.getMonth()+count);t.setDate(Math.min(day,new Date(t.getFullYear(),t.getMonth()+1,0).getDate()));return +t}
 function glow(ok,rect,card){
@@ -1477,9 +1497,9 @@ if(!ok&&canSpell(cur))spelling.push(cur)
 if(!sentenceMode()&&!manual){
  if(ok){
   delete cur.spell
-  if(cur.learned)cur.reviewAt=monthsAhead(2)
+  if(cur.learned)cur.reviewAt=later(maxLevel)
   else{
-   const n=mode?1:Math.min(9,level(cur)+1)
+   const n=mode?1:Math.min(maxLevel,level(cur)+1)
    d.scores[cur.id]={n,at:later(n)}
   }
  }else{
@@ -1519,28 +1539,28 @@ function turnFace(){
  show=!show;practice()
 }
 function directionButton(){
- const label=d.rev?'Русский → Арабский':'Арабский → Русский'
+ const label=russianFirst()?'Русский → Арабский':'Арабский → Русский'
  return btn(label,'switchDirection()','direction','flip',label+'. Поменять языки местами')
 }
 function switchDirection(){
- d.rev=!d.rev;show=false;save()
+ folder().rev=!russianFirst();show=false;save()
  if(tab===0){if(d.autoVoice)unlockSound();practice();autoVoice()}else draw()
 }
 function practice(){
 const loop=sentenceMode(),a=pool(),wait=loop?[]:a.filter(readyWord),n=loop?0:a.filter(done).length
-let top='<div class="row between"><small class="row">'+ic(mode?'letters':'cards')+(loop&&cur?'Круг '+lap+' · '+(a.length-cardQueue.length)+' из '+a.length:mode?'По буквам · осталось '+(spelling.length+1):manual?'Свободная практика':cur?cur.learned?'Изучено · 2 месяца':levels[level(cur)]:'Тренировка')+'</small>'+(!mode&&cur&&result===null?directionButton():'' )+'</div>'
+let top='<div class="row between"><small class="row">'+ic(mode?'letters':'cards')+(loop&&cur?'Круг '+lap+' · '+(a.length-cardQueue.length)+' из '+a.length:mode?'По буквам · осталось '+(spelling.length+1):manual?'Свободная практика':cur?cur.learned?'Изучено · 6 месяцев':levels[level(cur)]:'Тренировка')+'</small>'+(!mode&&cur&&result===null?directionButton():'' )+'</div>'
 let body='',act=''
 if(!cur){body=a.length?'<h2>На сейчас всё!</h2><p>Ближайшее повторение — '+new Date(Math.min(...a.map(due))).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'</p>':'<h2>Здесь пока нет слов</h2>';act=trainingWords().length?btn('Повторять без оценки','startManual()','primary'):a.length?btn('К словарю','go(1)','primary'):btn('Добавить слова','add()','primary')}
 else{
 let ar='<div class="ar" lang="ar">'+esc(cur.a)+'</div>',ru='<div class="ru">'+esc(cur.r)+'</div>'
 if(!mode){
-body=show?(d.rev?ar:ru):(d.rev?ru:ar)
+body=show===russianFirst()?ar:ru
 if(cur.voice&&result===null)body+=btn('Прослушать','event.stopPropagation();playClip(cur.id)','reveal','sound')
 if(result===null){
 act=btn('Не узнал','grade(false)','bad rate','miss')+btn('Знаю','grade(true)','ok rate','check')
 body+=btn(show?'Назад':'Показать перевод','event.stopPropagation();turnFace()','reveal','eye')
 }else{
-act='<div role="status" class="feedback '+(result?'ok':'bad')+'" style="--delay:'+cardDelay(result)+'ms">'+(loop?(result?'Знаю':'Ещё раз в следующем круге'):result?(manual?'Знаю':'Повтор через '+(cur.learned?'2 месяца':levels[level(cur)])):canSpell(cur)?'В конце соберём по буквам':manual?'Не узнал':'Повтор через 1 час')+'</div>'
+act='<div role="status" class="feedback '+(result?'ok':'bad')+'" style="--delay:'+cardDelay(result)+'ms">'+(loop?(result?'Знаю':'Ещё раз в следующем круге'):result?(manual?'Знаю':'Повтор через '+(reviewLabel(cur.learned?maxLevel:level(cur)))):canSpell(cur)?'В конце соберём по буквам':manual?'Не узнал':'Повтор через 1 минуту')+'</div>'
 }
 }
 else if(result!==null){body='<span class="pill '+(result?'ok':'bad')+'">'+(result?'Верно!':'Правильный ответ')+'</span>'+ar+ru;act=btn('Дальше','next()','primary')}
